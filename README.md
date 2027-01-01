@@ -122,8 +122,8 @@ The front end is a static single-page app, so Vercel + the GitHub integration is
 
 1. Import the repository into Vercel.
 2. Add the two `VITE_*` environment variables in the project's settings.
-3. Add a rewrite so that any path serves `index.html` — otherwise refreshing a page like
-   `/progress` returns a 404, since those routes only exist in the browser.
+3. Deploy. `vercel.json` already sends every path to `index.html`, so refreshing or
+   deep-linking a route like `/progress` works instead of returning a 404.
 
 Remember to add your Vercel URL to the Supabase redirect list and the Google client's origins.
 
