@@ -3,8 +3,7 @@
 A private habit tracker for laptop and phone, synced through your Google account.
 
 Tick off habits day by day, watch your streaks and percentages build up, keep a plain-text
-note for each day, and jot the day's small tasks on a pinned to-do sheet. Everything lives in
-your own Supabase project, behind your Google login — no data is shared with anyone.
+note for each day, and jot the day's small tasks on a pinned to-do sheet. Everything lives behind your Google login — no data is shared with anyone.
 
 ## Features
 
