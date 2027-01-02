@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ChartColumn } from 'lucide-react'
 import PageHeader from '../components/layout/PageHeader'
 import MonthSelector from '../components/MonthSelector'
 import LevelCard from '../components/gamification/Level'
@@ -9,6 +10,9 @@ import History, { type HistoryPoint } from '../components/progress/History'
 import Rings, { type RingPoint } from '../components/progress/Rings'
 import Summary from '../components/progress/Summary'
 import TopHabits from '../components/progress/TopHabits'
+import EmptyState from '../components/ui/EmptyState'
+import { RevealItem } from '../components/ui/MotionPrimitives'
+import { ProgressSkeleton } from '../components/ui/Skeleton'
 import {
   currentMonthKey,
   dayOfMonth,
@@ -37,8 +41,6 @@ import { useTicks } from '../hooks/useTicks'
 import { useToday } from '../hooks/useToday'
 
 const NO_TICKS: ReadonlySet<string> = new Set()
-
-/** How the last twelve months are counted. */
 const HISTORY_MONTHS = 12
 
 export default function Progress() {
@@ -47,13 +49,11 @@ export default function Progress() {
   const categoriesQuery = useCategories()
   const ticksQuery = useTicks()
 
-  // The month being looked at; starts on the current one (section 5).
   const [month, setMonth] = useState(currentMonthKey)
 
   const habits = habitsQuery.data ?? []
   const ticked = ticksQuery.data ?? NO_TICKS
 
-  // Sub-items are habits too; they hang under their parent and roll into it.
   const parents = useMemo(() => habits.filter((habit) => habit.parent_id === null), [habits])
   const childrenByParent = useMemo(() => {
     const map = new Map<string, Habit[]>()
@@ -73,16 +73,11 @@ export default function Progress() {
 
   const days = useMemo(() => monthDays(month), [month])
 
-  /**
-   * The habits that were live during this month, archived ones included, so a
-   * past month shows them labelled Archived (section 8.2).
-   */
   const monthParents = useMemo(
     () => parents.filter((habit) => appearsInMonth(habit, monthStart(month), monthEnd(month))),
     [parents, month],
   )
 
-  // 3 — one bar per day, all counted the same way the month grid draws them.
   const points: DayPoint[] = useMemo(
     () =>
       days.map((day) => {
@@ -92,14 +87,12 @@ export default function Progress() {
     [days, monthParents, today, ticked, childrenByParent],
   )
 
-  // 1 — the month and today at a glance (section 8.1).
   const monthSummary = useMemo(() => sumTotals(points), [points])
   const todaySummary = useMemo(
     () => dayTotals(today, parents, today, ticked, childrenByParent),
     [today, parents, ticked, childrenByParent],
   )
 
-  // 2 — one ring per block of days in the month.
   const rings: RingPoint[] = useMemo(
     () =>
       weekBlocks(month).map((block) => {
@@ -117,7 +110,6 @@ export default function Progress() {
     [month, monthParents, today, ticked, childrenByParent],
   )
 
-  // 4 and 5 — one line per habit, with its streaks over all history.
   const rows: HabitRow[] = useMemo(
     () =>
       monthParents.map((habit) => {
@@ -138,7 +130,6 @@ export default function Progress() {
     [monthParents, days, today, ticked, childrenByParent, categoryNames],
   )
 
-  // 5 — the top list also shows each sub-item on its own line, under its habit.
   const topRows: HabitRow[] = useMemo(
     () =>
       rows.flatMap((row) => {
@@ -166,7 +157,6 @@ export default function Progress() {
     [rows, childrenByParent, month, days, today, ticked],
   )
 
-  // 6 — the last twelve months, each counted with the habits live at the time.
   const history: HistoryPoint[] = useMemo(
     () =>
       lastMonths(month, HISTORY_MONTHS).map((key) => {
@@ -186,7 +176,7 @@ export default function Progress() {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title="Progress" />
-        <p className="text-15 text-muted">Loading…</p>
+        <ProgressSkeleton />
       </div>
     )
   }
@@ -194,52 +184,76 @@ export default function Progress() {
   if (habitsQuery.isError || categoriesQuery.isError || ticksQuery.isError) {
     const error = habitsQuery.error ?? categoriesQuery.error ?? ticksQuery.error
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         <PageHeader title="Progress" />
-        <p className="text-15 text-ink">{errorText(error)}</p>
-        <button
-          type="button"
-          onClick={() => {
-            void habitsQuery.refetch()
-            void categoriesQuery.refetch()
-            void ticksQuery.refetch()
-          }}
-          className="w-fit rounded-md border border-line px-3 py-1.5 text-13 text-muted transition-colors duration-150 hover:text-ink"
-        >
-          Retry
-        </button>
+        <div className="flex flex-col items-start gap-3 rounded-2xl border border-danger/30 bg-danger/5 p-5">
+          <p className="text-14 text-ink">{errorText(error)}</p>
+          <button
+            type="button"
+            onClick={() => {
+              void habitsQuery.refetch()
+              void categoriesQuery.refetch()
+              void ticksQuery.refetch()
+            }}
+            className="rounded-xl border border-line bg-surface px-4 py-2 text-13 font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <PageHeader title="Progress">
         <MonthSelector month={month} onChange={setMonth} />
       </PageHeader>
 
-      <LevelCard totalTicks={ticked.size} />
+      <RevealItem index={0}>
+        <LevelCard totalTicks={ticked.size} />
+      </RevealItem>
 
       {parents.length === 0 ? (
-        <p className="text-15 text-muted">
-          Nothing to show yet.{' '}
-          <Link to="/habits" className="text-ink underline underline-offset-2">
-            Add a habit
-          </Link>{' '}
-          and start ticking.
-        </p>
+        <EmptyState
+          icon={ChartColumn}
+          title="No progress data yet"
+          description="Add your first habit and tick off a few days to unlock weekly rings, streaks, and historical trends."
+          action={
+            <Link
+              to="/habits"
+              className="inline-flex items-center rounded-xl bg-accent px-4 py-2 text-13 font-semibold text-accent-contrast transition-opacity hover:opacity-90"
+            >
+              Add a habit
+            </Link>
+          }
+        />
       ) : (
         <>
-          <Summary monthName={formatMonth(month)} month={monthSummary} today={todaySummary} />
-          <Rings rings={rings} />
-          <DailyChart points={points} />
-          <div className="grid gap-6 wide:grid-cols-3">
-            <div className="wide:col-span-2">
-              <HabitTable rows={rows} />
+          <RevealItem index={1}>
+            <Summary monthName={formatMonth(month)} month={monthSummary} today={todaySummary} />
+          </RevealItem>
+
+          <RevealItem index={2}>
+            <Rings rings={rings} />
+          </RevealItem>
+
+          <RevealItem index={3}>
+            <DailyChart points={points} />
+          </RevealItem>
+
+          <RevealItem index={4}>
+            <div className="grid gap-5 wide:grid-cols-3">
+              <div className="wide:col-span-2">
+                <HabitTable rows={rows} />
+              </div>
+              <TopHabits rows={topRows} />
             </div>
-            <TopHabits rows={topRows} />
-          </div>
-          <History points={history} selected={month} onSelect={setMonth} />
+          </RevealItem>
+
+          <RevealItem index={5}>
+            <History points={history} selected={month} onSelect={setMonth} />
+          </RevealItem>
         </>
       )}
     </div>

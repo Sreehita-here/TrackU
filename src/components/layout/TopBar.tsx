@@ -1,14 +1,14 @@
 import { useState } from 'react'
+import { motion } from 'framer-motion'
 import { Moon, Sun } from 'lucide-react'
 import Dialog from '../Dialog'
+import BrandMark from '../ui/BrandMark'
 import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
 import { supabase } from '../../lib/supabase'
 
 /**
- * The strip along the top of every signed-in screen: the brand on a phone, and
- * on the right the light/dark switch and the account picture. Clicking the
- * picture asks first, then signs out.
+ * The refined glass strip along the top of every signed-in screen.
  */
 export default function TopBar() {
   const { session } = useAuth()
@@ -41,64 +41,82 @@ export default function TopBar() {
     }
     setSigningOut(false)
     setAsking(false)
-    // On success, RequireAuth sends me to /login as soon as the session clears.
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface">
-      <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-4 wide:px-10">
-        <span className="text-18 font-semibold tracking-tight text-ink wide:hidden">TrackU</span>
-        <div className="ml-auto flex items-center gap-1.5">
-          <button
+    <header className="glass-bar sticky top-0 z-40 border-b border-line">
+      <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center gap-3 px-4 wide:px-10">
+        <div className="flex items-center gap-2 wide:hidden">
+          <BrandMark size={24} />
+          <span className="font-display text-18 font-bold tracking-tight text-ink">
+            Track<span className="text-accent">U</span>
+          </span>
+        </div>
+
+        <div className="ml-auto flex items-center gap-2">
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.9, rotate: resolved === 'dark' ? 30 : -30 }}
             aria-label={resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
-            className="rounded-md p-2 text-muted transition-colors duration-150 hover:text-accent"
+            className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface text-muted transition-colors duration-150 hover:border-accent/40 hover:text-accent elev-xs"
           >
             {resolved === 'dark' ? (
-              <Sun aria-hidden="true" size={20} strokeWidth={1.5} />
+              <Sun aria-hidden="true" size={17} strokeWidth={1.8} />
             ) : (
-              <Moon aria-hidden="true" size={20} strokeWidth={1.5} />
+              <Moon aria-hidden="true" size={17} strokeWidth={1.8} />
             )}
-          </button>
+          </motion.button>
+
           <button
             type="button"
             aria-label={`Account: ${name}`}
             onClick={() => setAsking(true)}
-            className="rounded-full transition-opacity duration-150 hover:opacity-80"
+            className="flex items-center gap-2 rounded-full border border-line bg-surface p-0.5 pr-0.5 transition-all duration-150 hover:border-accent/40 wide:pr-3 elev-xs"
           >
             {avatar !== undefined ? (
               <img
                 src={avatar}
                 alt=""
                 referrerPolicy="no-referrer"
-                className="h-8 w-8 rounded-full border border-line object-cover"
+                className="h-8 w-8 rounded-full object-cover"
               />
             ) : (
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-canvas text-13 font-medium text-muted">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent/15 text-13 font-semibold text-accent">
                 {name.slice(0, 1).toUpperCase()}
               </span>
             )}
+            <span className="hidden max-w-36 truncate text-13 font-medium text-ink wide:block">
+              {name.split(' ')[0]}
+            </span>
           </button>
         </div>
       </div>
 
       <Dialog open={asking} onClose={() => setAsking(false)} title="Sign out">
-        <p className="text-15 text-muted">
+        <p className="text-14 leading-relaxed text-muted">
           Sign out of TrackU
-          {session?.user.email !== undefined ? ` (${session.user.email})` : ''}? You can sign back
-          in any time.
+          {session?.user.email !== undefined ? (
+            <>
+              {' '}
+              (<span className="font-mono text-13 text-ink">{session.user.email}</span>)
+            </>
+          ) : null}
+          ? Your synced habits and notes will be waiting when you return.
         </p>
         {failed && (
-          <p role="alert" className="text-13 text-muted">
+          <p
+            role="alert"
+            className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-13 text-danger"
+          >
             Could not sign out. Please try again.
           </p>
         )}
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 pt-1">
           <button
             type="button"
             onClick={() => setAsking(false)}
-            className="rounded-md border border-line px-3 py-1.5 text-13 text-muted transition-colors duration-150 hover:text-ink"
+            className="rounded-xl border border-line bg-surface px-4 py-2 text-13 font-medium text-muted transition-colors duration-150 hover:text-ink"
           >
             Cancel
           </button>
@@ -108,7 +126,7 @@ export default function TopBar() {
               void signOut()
             }}
             disabled={signingOut}
-            className="rounded-md bg-accent px-3 py-1.5 text-13 font-medium text-canvas transition-opacity duration-150 disabled:opacity-50"
+            className="rounded-xl bg-accent px-4 py-2 text-13 font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
           >
             {signingOut ? 'Signing out…' : 'Sign out'}
           </button>

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Plus, X } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Check, Plus, WifiOff, X } from 'lucide-react'
 import PageHeader from '../components/layout/PageHeader'
+import { ListSkeleton } from '../components/ui/Skeleton'
+import { EASE_OUT_EXPO, SPRING_SNAPPY, TiltCard } from '../components/ui/MotionPrimitives'
 import { formatLongDay } from '../lib/dates'
 import { errorText } from '../hooks/useHabits'
 import { useOnline } from '../hooks/useOnline'
@@ -15,11 +18,6 @@ import {
   type Todo as TodoRow,
 } from '../hooks/useTodos'
 
-/**
- * The pinned sheet has a palette of its own so it reads as paper on both
- * themes: warm and creamy in the light theme, a soft charcoal in the dark one.
- * Its ink follows suit — dark on the cream sheet, light on the dark one.
- */
 type PaperPalette = {
   sheet: string
   ink: string
@@ -31,30 +29,27 @@ type PaperPalette = {
 
 const PAPER: Record<'light' | 'dark', PaperPalette> = {
   light: {
-    sheet: '#fbf8f0',
-    ink: '#2b2a33',
-    muted: '#807c8c',
-    rule: 'rgba(96, 96, 138, 0.16)',
-    margin: 'rgba(214, 92, 92, 0.5)',
-    shadow: '0 20px 40px -20px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(0, 0, 0, 0.08)',
+    sheet: '#fbf9f3',
+    ink: '#212026',
+    muted: '#7a7682',
+    rule: 'rgba(110, 104, 130, 0.14)',
+    margin: 'rgba(196, 74, 50, 0.42)',
+    shadow:
+      '0 28px 60px -22px rgba(23, 22, 26, 0.24), 0 4px 12px -4px rgba(23, 22, 26, 0.08), inset 0 1px 0 rgba(255,255,255,0.9)',
   },
   dark: {
-    sheet: '#1b1a21',
-    ink: '#eceaf1',
-    muted: '#9a97a8',
-    rule: 'rgba(160, 160, 200, 0.14)',
-    margin: 'rgba(255, 122, 89, 0.45)',
-    shadow: '0 22px 44px -20px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.04)',
+    sheet: '#18181f',
+    ink: '#f0eef4',
+    muted: '#8f8c9c',
+    rule: 'rgba(165, 162, 195, 0.12)',
+    margin: 'rgba(255, 130, 97, 0.4)',
+    shadow:
+      '0 30px 64px -22px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255,255,255,0.04)',
   },
 }
 
-/** The tick shows in this colour on top of the accent fill, whatever the theme. */
-const CHECK_ON_ACCENT = '#ffffff'
-
-/** Pixels between ruled lines; every row is exactly this tall so text sits on a line. */
-const RULE = 32
-/** Where the red margin line runs, just right of the tick-off circles. */
-const MARGIN_X = 38
+const RULE = 38
+const MARGIN_X = 48
 
 const tickLabel = (todo: TodoRow) => `${todo.text}, ${todo.done ? 'done' : 'not done'}`
 
@@ -72,6 +67,7 @@ export default function Todo() {
 
   const todos = todosQuery.data ?? []
   const doneCount = todos.filter((todo) => todo.done).length
+  const progress = todos.length === 0 ? 0 : Math.round((doneCount / todos.length) * 100)
 
   const [draft, setDraft] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -89,7 +85,9 @@ export default function Todo() {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title="To-do" />
-        <p className="text-15 text-muted">Loading…</p>
+        <div className="mx-auto w-full max-w-2xl">
+          <ListSkeleton rows={5} />
+        </div>
       </div>
     )
   }
@@ -98,7 +96,9 @@ export default function Todo() {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title="To-do" />
-        <p className="text-15 text-ink">{errorText(todosQuery.error)}</p>
+        <p className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-14 text-ink">
+          {errorText(todosQuery.error)}
+        </p>
       </div>
     )
   }
@@ -125,53 +125,68 @@ export default function Todo() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PageHeader title="To-do" />
 
       {!online && (
-        <p className="rounded-md border border-line bg-surface px-3 py-2 text-13 text-muted">
+        <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-2.5 text-13 text-muted elev-xs">
+          <WifiOff aria-hidden="true" size={15} strokeWidth={1.8} className="text-accent" />
           You are offline. Changes cannot be saved until you reconnect.
-        </p>
+        </div>
       )}
 
-      {/* The wall: the sheet is pinned in the middle. */}
-      <div className="flex justify-center pt-4 pb-2">
-        <div className="relative w-full max-w-2xl">
+      {/* Editorial pinned stationery sheet */}
+      <div className="flex justify-center pt-5 pb-4">
+        <TiltCard intensity={2.2} spotlight={false} className="relative w-full max-w-2xl">
+          {/* Brass/terracotta pushpin */}
           <span
             aria-hidden="true"
-            className="absolute left-1/2 top-0 z-10 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-accent"
-            style={{ boxShadow: '0 2px 6px rgba(0, 0, 0, 0.35)' }}
+            className="glow absolute top-0 left-1/2 z-20 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-accent"
+            style={{ boxShadow: '0 4px 10px rgba(0, 0, 0, 0.32)' }}
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-white/70" />
+            <span className="h-2 w-2 rounded-full bg-white/75" />
           </span>
 
           <div
-            className="w-full overflow-hidden rounded-sm"
+            className="paper-grain w-full overflow-hidden rounded-2xl"
             style={{ backgroundColor: paper.sheet, boxShadow: paper.shadow }}
           >
             <header
-              className="flex items-start justify-between gap-4 px-4 pt-5 pb-3"
+              className="flex items-start justify-between gap-4 px-6 pt-7 pb-4"
               style={{ borderBottom: `1px solid ${paper.rule}` }}
             >
               <div>
-                <h2 className="text-18 font-semibold tracking-tight" style={{ color: paper.ink }}>
-                  Today
+                <h2
+                  className="font-display text-20 font-bold tracking-tight"
+                  style={{ color: paper.ink }}
+                >
+                  Today&apos;s Sheet
                 </h2>
-                <p className="text-13" style={{ color: paper.muted }}>
+                <p className="mt-0.5 font-mono text-12" style={{ color: paper.muted }}>
                   {formatLongDay(today)}
                 </p>
               </div>
-              <p
-                className="shrink-0 tabular-nums"
-                aria-label={`${doneCount} of ${todos.length} done`}
-              >
-                <span className="text-24 font-semibold text-accent">{doneCount}</span>
-                <span className="text-15 text-accent opacity-60">/{todos.length}</span>
-              </p>
+              <div className="flex flex-col items-end gap-1.5">
+                <p
+                  className="shrink-0 font-mono"
+                  aria-label={`${doneCount} of ${todos.length} done`}
+                >
+                  <span className="text-24 font-bold text-accent">{doneCount}</span>
+                  <span className="text-15 text-accent opacity-55">/{todos.length}</span>
+                </p>
+                <div className="h-1.5 w-24 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+                  <motion.div
+                    className="h-full rounded-full bg-accent"
+                    initial={false}
+                    animate={{ width: `${progress}%` }}
+                    transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
+                  />
+                </div>
+              </div>
             </header>
 
             <ul
-              className="relative px-3"
+              className="relative px-4"
               style={{
                 backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${RULE - 1}px, ${paper.rule} ${RULE - 1}px, ${paper.rule} ${RULE}px)`,
               }}
@@ -183,82 +198,107 @@ export default function Todo() {
               />
 
               {todos.length === 0 && (
-                <li className="flex h-8 items-center pl-8" style={{ color: paper.muted }}>
-                  <span className="text-13">Nothing on the list yet.</span>
+                <li
+                  className="flex items-center pl-11 font-mono text-12"
+                  style={{ height: RULE, color: paper.muted }}
+                >
+                  A fresh sheet. Write your first task below.
                 </li>
               )}
 
-              {todos.map((todo) => (
-                <li key={todo.id} className="group flex h-8 items-center gap-3">
-                  <button
-                    type="button"
-                    aria-pressed={todo.done}
-                    aria-label={tickLabel(todo)}
-                    disabled={!online}
-                    onClick={() => toggleTodo.mutate({ id: todo.id, done: !todo.done })}
-                    className="grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors duration-150 disabled:opacity-40"
-                    style={
-                      todo.done
-                        ? {
-                            backgroundColor: 'var(--c-accent)',
-                            borderColor: 'var(--c-accent)',
-                            color: CHECK_ON_ACCENT,
-                          }
-                        : { borderColor: paper.muted, color: 'transparent' }
-                    }
+              <AnimatePresence initial={false}>
+                {todos.map((todo) => (
+                  <motion.li
+                    key={todo.id}
+                    layout
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                    className="group flex items-center gap-4"
+                    style={{ height: RULE }}
                   >
-                    {todo.done && <Check aria-hidden="true" size={13} strokeWidth={3} />}
-                  </button>
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.82 }}
+                      transition={SPRING_SNAPPY}
+                      aria-pressed={todo.done}
+                      aria-label={tickLabel(todo)}
+                      disabled={!online}
+                      onClick={() => toggleTodo.mutate({ id: todo.id, done: !todo.done })}
+                      className="relative z-10 grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors duration-150 disabled:opacity-40"
+                      style={
+                        todo.done
+                          ? {
+                              backgroundColor: 'var(--c-accent)',
+                              borderColor: 'var(--c-accent)',
+                              color: '#ffffff',
+                            }
+                          : { borderColor: paper.muted, color: 'transparent' }
+                      }
+                    >
+                      {todo.done && <Check aria-hidden="true" size={12} strokeWidth={3} />}
+                    </motion.button>
 
-                  {editingId === todo.id ? (
-                    <input
-                      ref={editInputRef}
-                      value={editingText}
-                      maxLength={200}
-                      onChange={(event) => setEditingText(event.target.value)}
-                      onBlur={saveEdit}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') saveEdit()
-                        if (event.key === 'Escape') setEditingId(null)
-                      }}
-                      className="min-w-0 flex-1 bg-transparent text-15 outline-none"
-                      style={{ color: paper.ink }}
-                    />
-                  ) : (
+                    {editingId === todo.id ? (
+                      <input
+                        ref={editInputRef}
+                        value={editingText}
+                        maxLength={200}
+                        onChange={(event) => setEditingText(event.target.value)}
+                        onBlur={saveEdit}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') saveEdit()
+                          if (event.key === 'Escape') setEditingId(null)
+                        }}
+                        className="min-w-0 flex-1 bg-transparent pl-2 text-15 outline-none"
+                        style={{ color: paper.ink }}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => startEdit(todo)}
+                        title="Click to edit"
+                        className="relative min-w-0 flex-1 truncate pl-2 text-left text-15 transition-colors duration-200"
+                        style={{
+                          color: todo.done ? paper.muted : paper.ink,
+                        }}
+                      >
+                        <span className="relative inline-block max-w-full truncate">
+                          {todo.text}
+                          <motion.span
+                            aria-hidden="true"
+                            initial={false}
+                            animate={{ scaleX: todo.done ? 1 : 0 }}
+                            transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
+                            style={{ transformOrigin: 'left center', backgroundColor: paper.muted }}
+                            className="pointer-events-none absolute top-1/2 right-0 left-0 h-[1.5px] -translate-y-1/2"
+                          />
+                        </span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
-                      onClick={() => startEdit(todo)}
-                      title="Click to edit"
-                      className="min-w-0 flex-1 truncate text-left text-15"
-                      style={{
-                        color: todo.done ? paper.muted : paper.ink,
-                        textDecoration: todo.done ? 'line-through' : 'none',
-                      }}
+                      aria-label={`Delete ${todo.text}`}
+                      onClick={() => deleteTodo.mutate(todo.id)}
+                      className="grid h-7 w-7 shrink-0 place-items-center rounded-lg opacity-0 transition-all duration-150 group-hover:opacity-100 hover:bg-black/5 focus-visible:opacity-100 dark:hover:bg-white/10"
+                      style={{ color: paper.muted }}
                     >
-                      {todo.text}
+                      <X aria-hidden="true" size={14} strokeWidth={2} />
                     </button>
-                  )}
+                  </motion.li>
+                ))}
+              </AnimatePresence>
 
-                  <button
-                    type="button"
-                    aria-label={`Delete ${todo.text}`}
-                    onClick={() => deleteTodo.mutate(todo.id)}
-                    className="grid h-6 w-6 shrink-0 place-items-center rounded-md opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100"
-                    style={{ color: paper.muted }}
-                  >
-                    <X aria-hidden="true" size={14} strokeWidth={2} />
-                  </button>
-                </li>
-              ))}
-
-              {/* The empty line at the bottom is where a new task is typed. */}
-              <li className="flex h-8 items-center gap-3">
+              {/* Inline creation line */}
+              <li className="flex items-center gap-4" style={{ height: RULE }}>
                 <span
                   aria-hidden="true"
                   className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-dashed"
                   style={{ borderColor: paper.muted, color: paper.muted }}
                 >
-                  <Plus size={12} strokeWidth={2} />
+                  <Plus size={12} strokeWidth={2.2} />
                 </span>
                 <input
                   value={draft}
@@ -268,18 +308,19 @@ export default function Todo() {
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') submitDraft()
                   }}
-                  placeholder="Add a task…"
-                  className="min-w-0 flex-1 bg-transparent text-15 outline-none placeholder:opacity-50 disabled:opacity-50"
+                  placeholder="Write a task and press Enter…"
+                  className="min-w-0 flex-1 bg-transparent pl-2 text-15 outline-none placeholder:opacity-50 disabled:opacity-50"
                   style={{ color: paper.ink }}
                 />
               </li>
+              <li aria-hidden="true" style={{ height: RULE * 0.7 }} />
             </ul>
           </div>
-        </div>
+        </TiltCard>
       </div>
 
       {saveFailed && (
-        <p role="alert" className="text-13 text-accent">
+        <p role="alert" className="text-center text-13 font-medium text-danger">
           Could not save that change. Please try again.
         </p>
       )}

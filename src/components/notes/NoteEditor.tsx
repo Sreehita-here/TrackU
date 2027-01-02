@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Check, Loader2, PenLine, Trash2 } from 'lucide-react'
 import { formatLongDay } from '../../lib/dates'
 import { NOTE_MAX } from '../../lib/notes'
 
@@ -9,11 +10,8 @@ type NoteEditorProps = {
   today: string
   body: string
   status: SaveStatus
-  /** True while writing, false while reading the stored note. */
   editing: boolean
-  /** True when a stored note exists for this date, so the button says Edit. */
   hasNote: boolean
-  /** True when there is something to delete. */
   canDelete: boolean
   onChange: (body: string) => void
   onEdit: () => void
@@ -21,21 +19,33 @@ type NoteEditorProps = {
   onDelete: () => void
 }
 
-/** "Saving…", "Saved" or "Not saved." (section 10). Save is the retry. */
-function StatusLine({ status }: { status: SaveStatus }) {
-  if (status === 'saving') return <span className="text-13 text-muted">Saving…</span>
-  if (status === 'saved') return <span className="text-13 text-muted">Saved</span>
-  if (status === 'error') return <span className="text-13 text-ink">Not saved.</span>
+function StatusPill({ status }: { status: SaveStatus }) {
+  if (status === 'saving') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 font-mono text-11 text-muted">
+        <Loader2 size={11} className="animate-spin" />
+        Saving…
+      </span>
+    )
+  }
+  if (status === 'saved') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 font-mono text-11 font-medium text-accent">
+        <Check size={11} strokeWidth={2.5} />
+        Saved
+      </span>
+    )
+  }
+  if (status === 'error') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-danger/30 bg-danger/10 px-2.5 py-1 font-mono text-11 font-medium text-danger">
+        Draft kept locally
+      </span>
+    )
+  }
   return null
 }
 
-const PLAIN_BUTTON =
-  'rounded-md border border-line px-3 py-1.5 text-13 text-muted transition-colors duration-150 hover:border-accent hover:text-accent'
-
-/**
- * One date's note: read-only until Edit is pressed, then a large writing area
- * with a Save button (section 10).
- */
 export default function NoteEditor({
   date,
   today,
@@ -51,7 +61,6 @@ export default function NoteEditor({
 }: NoteEditorProps) {
   const ref = useRef<HTMLTextAreaElement>(null)
 
-  // The cursor waits at the end of the text, ready to type.
   useEffect(() => {
     if (!editing) return
     const area = ref.current
@@ -63,13 +72,17 @@ export default function NoteEditor({
   const saving = status === 'saving'
 
   return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-15 font-medium text-ink">
-          {date === today ? 'Today · ' : ''}
-          {formatLongDay(date)}
-        </h2>
-        <StatusLine status={status} />
+    <section className="flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-surface p-5 elev-sm wide:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3.5">
+        <div className="flex flex-col">
+          <span className="font-mono text-11 tracking-[0.12em] text-subtle uppercase">
+            {date === today ? 'Today’s Entry' : 'Journal Entry'}
+          </span>
+          <h2 className="font-display text-18 font-bold tracking-tight text-ink">
+            {formatLongDay(date)}
+          </h2>
+        </div>
+        <StatusPill status={status} />
       </div>
 
       {editing ? (
@@ -80,23 +93,30 @@ export default function NoteEditor({
           onChange={(event) => onChange(event.target.value)}
           aria-label={`Note for ${formatLongDay(date)}`}
           placeholder="Write anything about this day…"
-          className="min-h-[50vh] w-full resize-y rounded-md border border-line bg-canvas px-3 py-2.5 text-15 leading-relaxed text-ink"
+          className="thin-scroll min-h-[52vh] w-full resize-y rounded-xl border border-line bg-canvas px-4 py-3.5 text-15 leading-relaxed text-ink transition-colors focus:border-accent focus:outline-none"
         />
       ) : (
-        <div className="min-h-[50vh] w-full whitespace-pre-wrap break-words rounded-md border border-line bg-canvas px-3 py-2.5 text-15 leading-relaxed text-ink">
+        <div className="min-h-[52vh] w-full whitespace-pre-wrap break-words rounded-xl border border-line bg-surface-subtle px-4 py-3.5 text-15 leading-relaxed text-ink">
           {body.trim() === '' ? (
-            <span className="text-muted">No note for this day.</span>
+            <span className="font-mono text-13 text-subtle">No note recorded for this day.</span>
           ) : (
             body
           )}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-13 text-muted">{editing ? `${body.length} / ${NOTE_MAX}` : ''}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <span className="font-mono text-11 text-subtle">
+          {editing ? `${body.length} / ${NOTE_MAX} characters` : ''}
+        </span>
         <div className="flex items-center gap-2">
           {canDelete && (
-            <button type="button" onClick={onDelete} className={PLAIN_BUTTON}>
+            <button
+              type="button"
+              onClick={onDelete}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-13 font-medium text-muted transition-colors hover:border-danger/40 hover:text-danger"
+            >
+              <Trash2 size={14} />
               Delete
             </button>
           )}
@@ -105,12 +125,17 @@ export default function NoteEditor({
               type="button"
               onClick={onSave}
               disabled={saving}
-              className="rounded-md bg-accent px-3 py-1.5 text-13 font-medium text-canvas transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-13 font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:opacity-50"
             >
-              {saving ? 'Saving…' : 'Save'}
+              {saving ? 'Saving…' : 'Save note'}
             </button>
           ) : (
-            <button type="button" onClick={onEdit} className={PLAIN_BUTTON}>
+            <button
+              type="button"
+              onClick={onEdit}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2 text-13 font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+            >
+              <PenLine size={14} />
               {hasNote ? 'Edit' : 'Write'}
             </button>
           )}

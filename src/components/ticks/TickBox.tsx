@@ -1,31 +1,26 @@
-import { Check, Minus } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { Minus } from 'lucide-react'
 import type { CellState } from '../../lib/ticks'
+import { SPRING_SNAPPY } from '../ui/MotionPrimitives'
 
 type TickBoxProps = {
   state: CellState
-  /** The accessible name, for example "Exercise, 3 January, done". */
   label: string
   size: 'day' | 'grid'
-  /** True when tapping is not allowed right now (also used while offline). */
   disabled?: boolean
   onClick: () => void
-  /** Position in the month grid, used for arrow-key movement. */
   row?: number
   col?: number
 }
 
 const SIZE_CLASS = {
-  day: 'h-11 w-11',
-  grid: 'h-7 w-7',
+  day: 'h-11 w-11 rounded-xl',
+  grid: 'h-7 w-7 rounded-lg',
 }
 
 /**
- * One checkbox. Done is an accent fill with a check, Not done is an empty
- * border, Future is faint, and Blocked (before the start date or on/after the
- * archive date) is a dash. Only Done and Not done can be changed (section 7.3).
- *
- * A blocked or future box is still focusable so the arrow keys can move across
- * it, but it reports itself as disabled and ignores clicks and Space.
+ * Tactile checkbox with squash-and-spring feedback and animated check stroke.
+ * Preserves full arrow-key grid navigation and ARIA semantics.
  */
 export default function TickBox({
   state,
@@ -40,16 +35,19 @@ export default function TickBox({
 
   const look =
     state === 'done'
-      ? 'glow border-accent bg-accent text-canvas'
+      ? 'glow border-accent bg-accent text-accent-contrast'
       : state === 'future'
-        ? 'border-line bg-surface text-muted opacity-40'
+        ? 'border-line/70 bg-surface-subtle text-subtle opacity-45'
         : state === 'blocked'
-          ? 'border-transparent bg-transparent text-muted'
-          : 'border-line bg-surface text-transparent'
+          ? 'border-transparent bg-transparent text-subtle/60'
+          : 'border-line-strong bg-surface text-transparent hover:border-accent hover:bg-accent/10'
 
   return (
-    <button
+    <motion.button
       type="button"
+      whileTap={clickable ? { scale: 0.84 } : undefined}
+      animate={state === 'done' ? { scale: [1, 1.14, 1] } : { scale: 1 }}
+      transition={SPRING_SNAPPY}
       aria-label={label}
       aria-pressed={state === 'done'}
       aria-disabled={clickable ? undefined : true}
@@ -59,18 +57,35 @@ export default function TickBox({
       }}
       data-cell={row !== undefined && col !== undefined ? `${row}-${col}` : undefined}
       className={[
-        'inline-flex items-center justify-center rounded-md border transition-colors duration-150',
+        'inline-flex items-center justify-center border transition-colors duration-150',
         SIZE_CLASS[size],
         look,
-        clickable ? 'cursor-pointer hover:border-accent hover:bg-accent/10' : 'cursor-default',
+        clickable ? 'cursor-pointer' : 'cursor-default',
       ].join(' ')}
     >
       {state === 'done' && (
-        <Check aria-hidden="true" size={size === 'day' ? 20 : 14} strokeWidth={2} />
+        <svg
+          aria-hidden="true"
+          width={size === 'day' ? 20 : 14}
+          height={size === 'day' ? 20 : 14}
+          viewBox="0 0 24 24"
+          fill="none"
+        >
+          <motion.path
+            d="M5 12.5L10 17.5L19 7"
+            stroke="currentColor"
+            strokeWidth={size === 'day' ? 3 : 3.2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: 1, opacity: 1 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          />
+        </svg>
       )}
       {state === 'blocked' && (
-        <Minus aria-hidden="true" size={size === 'day' ? 18 : 12} strokeWidth={1.5} />
+        <Minus aria-hidden="true" size={size === 'day' ? 16 : 12} strokeWidth={1.6} />
       )}
-    </button>
+    </motion.button>
   )
 }

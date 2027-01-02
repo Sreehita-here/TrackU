@@ -1,12 +1,11 @@
+import { motion } from 'framer-motion'
+import { Calendar, CheckCircle2, Target } from 'lucide-react'
 import { percentOf, type Totals } from '../../lib/stats'
-import Panel from './Panel'
+import { EASE_OUT_EXPO, TiltCard } from '../ui/MotionPrimitives'
 
 type SummaryProps = {
-  /** The month being shown, written out, for example "January 2027". */
   monthName: string
-  /** Every eligible habit-day in that month, ticked or not. */
   month: Totals
-  /** Today on its own. */
   today: Totals
 }
 
@@ -15,38 +14,73 @@ function rate(totals: Totals): string {
   return percent === null ? '–' : `${percent}%`
 }
 
-/** The summary line (section 8.2): month rate, completed over eligible, today. */
+/** Bento-style KPI summary cards: Month rate, Completed count, and Today. */
 export default function Summary({ monthName, month, today }: SummaryProps) {
   const monthPercent = percentOf(month)
+  const todayPercent = percentOf(today)
 
   return (
-    <Panel title="Summary">
-      <dl className="grid grid-cols-3 gap-3">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <dt className="truncate text-13 text-muted">{monthName}</dt>
-          <dd className="text-18 font-semibold text-ink wide:text-24">{rate(month)}</dd>
-          <div className="h-1 w-full overflow-hidden rounded-full bg-line">
-            <div className="glow-soft h-full rounded-full bg-accent" style={{ width: `${monthPercent ?? 0}%` }} />
+    <dl className="grid gap-4 wide:grid-cols-3">
+      <TiltCard intensity={3} className="rounded-2xl border border-line bg-surface p-5 elev-sm">
+        <div className="relative flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <dt className="font-mono text-11 font-semibold tracking-[0.12em] text-subtle uppercase">
+              {monthName}
+            </dt>
+            <Calendar aria-hidden="true" size={15} className="text-accent" />
+          </div>
+          <dd className="font-mono text-32 font-bold tracking-tight text-ink">{rate(month)}</dd>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas-deep">
+            <motion.div
+              className="glow-soft h-full rounded-full bg-accent"
+              initial={{ width: 0 }}
+              animate={{ width: `${monthPercent ?? 0}%` }}
+              transition={{ duration: 0.6, ease: EASE_OUT_EXPO }}
+            />
           </div>
         </div>
+      </TiltCard>
 
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <dt className="text-13 text-muted">Completed</dt>
-          <dd className="text-18 font-semibold text-ink wide:text-24">
+      <TiltCard intensity={3} className="rounded-2xl border border-line bg-surface p-5 elev-sm">
+        <div className="relative flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <dt className="font-mono text-11 font-semibold tracking-[0.12em] text-subtle uppercase">
+              Completed
+            </dt>
+            <CheckCircle2 aria-hidden="true" size={15} className="text-accent" />
+          </div>
+          <dd className="font-mono text-32 font-bold tracking-tight text-ink">
             {month.done}
-            <span className="text-13 font-normal text-muted"> / {month.eligible}</span>
+            <span className="text-15 font-medium text-subtle"> / {month.eligible}</span>
           </dd>
-          <span className="text-13 text-muted">habit-days done</span>
+          <span className="text-12 text-muted">habit-days completed this month</span>
         </div>
+      </TiltCard>
 
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <dt className="text-13 text-muted">Today</dt>
-          <dd className="text-18 font-semibold text-ink wide:text-24">{rate(today)}</dd>
-          <span className="text-13 text-muted">
-            {today.eligible === 0 ? 'nothing due' : `${today.done} of ${today.eligible} done`}
-          </span>
+      <TiltCard intensity={3} className="rounded-2xl border border-line bg-surface p-5 elev-sm">
+        <div className="relative flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <dt className="font-mono text-11 font-semibold tracking-[0.12em] text-subtle uppercase">
+              Today
+            </dt>
+            <Target aria-hidden="true" size={15} className="text-accent" />
+          </div>
+          <dd className="font-mono text-32 font-bold tracking-tight text-ink">{rate(today)}</dd>
+          <div className="flex items-center gap-2">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-canvas-deep">
+              <motion.div
+                className="glow-soft h-full rounded-full bg-accent"
+                initial={{ width: 0 }}
+                animate={{ width: `${todayPercent ?? 0}%` }}
+                transition={{ duration: 0.6, ease: EASE_OUT_EXPO }}
+              />
+            </div>
+            <span className="shrink-0 font-mono text-11 text-muted">
+              {today.eligible === 0 ? 'none due' : `${today.done}/${today.eligible}`}
+            </span>
+          </div>
         </div>
-      </dl>
-    </Panel>
+      </TiltCard>
+    </dl>
   )
 }

@@ -1,11 +1,11 @@
+import { motion } from 'framer-motion'
 import Panel from './Panel'
 import { useTheme } from '../../hooks/useTheme'
+import { EASE_OUT_EXPO } from '../ui/MotionPrimitives'
 import { tintFor } from './palette'
 
-/** One block of days of the month, with how much of it was done. */
 export type RingPoint = {
   index: number
-  /** The days it covers, for example "1–7". */
   label: string
   percent: number | null
   done: number
@@ -13,11 +13,11 @@ export type RingPoint = {
 }
 
 function Ring({ percent, tint }: { percent: number | null; tint: string }) {
-  const size = 76
-  const stroke = 4
+  const size = 84
+  const stroke = 6
   const radius = (size - stroke) / 2
   const circumference = 2 * Math.PI * radius
-  const filled = percent === null ? 0 : (percent / 100) * circumference
+  const targetOffset = percent === null ? circumference : circumference * (1 - percent / 100)
 
   return (
     <div className="relative" style={{ width: size, height: size }}>
@@ -25,10 +25,9 @@ function Ring({ percent, tint }: { percent: number | null; tint: string }) {
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
-        className="text-line"
+        className="text-canvas-deep"
         aria-hidden="true"
       >
-        {/* Turned a quarter so the arc starts at the top and runs clockwise. */}
         <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
           <circle
             cx={size / 2}
@@ -39,7 +38,7 @@ function Ring({ percent, tint }: { percent: number | null; tint: string }) {
             strokeWidth={stroke}
           />
           {percent !== null && (
-            <circle
+            <motion.circle
               cx={size / 2}
               cy={size / 2}
               r={radius}
@@ -47,31 +46,36 @@ function Ring({ percent, tint }: { percent: number | null; tint: string }) {
               stroke={tint}
               strokeWidth={stroke}
               strokeLinecap="round"
-              strokeDasharray={`${filled} ${circumference - filled}`}
+              strokeDasharray={circumference}
+              initial={{ strokeDashoffset: circumference }}
+              animate={{ strokeDashoffset: targetOffset }}
+              transition={{ duration: 0.75, ease: EASE_OUT_EXPO }}
             />
           )}
         </g>
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-15 font-medium text-ink">
+      <span className="absolute inset-0 flex items-center justify-center font-mono text-14 font-bold text-ink">
         {percent === null ? '–' : `${percent}%`}
       </span>
     </div>
   )
 }
 
-/** One ring per week of the month, in the week tints the grid uses (§8.2). */
 export default function Rings({ rings }: { rings: RingPoint[] }) {
   const { resolved } = useTheme()
 
   return (
-    <Panel title="Weeks" hint="Each block of days in the month">
-      <div className="grid grid-cols-3 gap-y-4 wide:grid-cols-5">
+    <Panel title="Weekly Rhythm" hint="Each block of days">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 wide:grid-cols-5">
         {rings.map((ring) => (
-          <div key={ring.index} className="flex flex-col items-center gap-2">
+          <div
+            key={ring.index}
+            className="flex flex-col items-center gap-2.5 rounded-xl border border-line/60 bg-surface-subtle p-3.5 transition-colors hover:border-line-strong"
+          >
             <Ring percent={ring.percent} tint={tintFor(ring.index, resolved)} />
             <div className="text-center">
-              <div className="text-13 text-ink">{ring.label}</div>
-              <div className="text-13 text-muted">
+              <div className="font-mono text-12 font-semibold text-ink">Days {ring.label}</div>
+              <div className="font-mono text-11 text-muted">
                 {ring.eligible === 0 ? 'nothing due' : `${ring.done} of ${ring.eligible}`}
               </div>
             </div>

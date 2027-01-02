@@ -1,11 +1,12 @@
 import { useEffect } from 'react'
+import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
-import Centered from '../components/layout/Centered'
+import BrandMark from '../components/ui/BrandMark'
 import { useAuth } from '../hooks/useAuth'
 
 /**
- * Where Google sends the user back. Supabase reads the tokens out of the URL for us;
- * we only have to wait for the session, or report a cancelled / failed sign-in.
+ * Where Google sends the user back. Supabase reads the tokens out of the URL;
+ * we simply wait for the session or report a cancelled / failed sign-in.
  */
 export default function AuthCallback() {
   const { session, loading } = useAuth()
@@ -34,8 +35,20 @@ export default function AuthCallback() {
   }, [loading, session, navigate])
 
   return (
-    <Centered>
-      <p className="text-18 text-muted">Signing you in…</p>
-    </Centered>
+    <div
+      data-accent="tick"
+      className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-canvas px-4"
+    >
+      <motion.div
+        animate={{ scale: [1, 1.06, 1] }}
+        transition={{ repeat: Infinity, duration: 1.6, ease: 'easeInOut' }}
+      >
+        <BrandMark size={44} />
+      </motion.div>
+      <div className="flex flex-col items-center gap-1 text-center">
+        <h1 className="font-display text-18 font-semibold text-ink">Signing you in…</h1>
+        <p className="font-mono text-12 text-muted">Syncing your private workspace</p>
+      </div>
+    </div>
   )
 }

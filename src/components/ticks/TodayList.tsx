@@ -1,5 +1,6 @@
 import { Fragment, useMemo } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { ChevronLeft, ChevronRight, Flame } from 'lucide-react'
 import type { Category, Habit } from '../../lib/types'
 import { formatLongDay } from '../../lib/dates'
 import {
@@ -12,6 +13,7 @@ import {
   tickKey,
 } from '../../lib/ticks'
 import { currentStreak, donePeriodsFor, tickedPeriodsFor } from '../../lib/stats'
+import { EASE_OUT_EXPO } from '../ui/MotionPrimitives'
 import TickBox from './TickBox'
 
 const UNCATEGORISED = '__uncategorised__'
@@ -20,24 +22,18 @@ type TodayListProps = {
   date: string
   today: string
   habits: Habit[]
-  /** The sub-items of each habit, keyed by the habit's id. */
   childrenByParent: Map<string, Habit[]>
   categories: Category[]
   ticked: ReadonlySet<string>
   online: boolean
-  /** Called with the habit and the first day of the period being ticked. */
   onToggle: (habit: Habit, periodStart: string) => void
   onPrev: () => void
   onNext: () => void
 }
 
 const ARROW_CLASS =
-  'rounded-md p-1.5 text-muted transition-colors duration-150 hover:text-accent disabled:opacity-30'
+  'grid h-9 w-9 place-items-center rounded-xl border border-line bg-canvas text-muted transition-colors duration-150 hover:border-accent/40 hover:text-accent disabled:opacity-30'
 
-/**
- * The phone view (section 7.1): one day at a time, grouped by category, with a
- * 44px checkbox, the name and the current streak on each row.
- */
 export default function TodayList({
   date,
   today,
@@ -64,13 +60,12 @@ export default function TodayList({
     ].filter((group) => group.habits.length > 0)
   }, [habits, categories])
 
-  // A habit counts towards the day once its own period has started, and it is
-  // done when its own box is ticked or any of its sub-items is.
   const started = habits.filter((habit) => isEligible(habit, date, today))
   const done = started.filter((habit) =>
     isDoneForDay(habit, date, ticked, childrenByParent.get(habit.id) ?? []),
   ).length
   const share = started.length === 0 ? 0 : done / started.length
+  const percent = Math.round(share * 100)
   const canGoNext = date < today
 
   const streaks = useMemo(() => {
@@ -83,51 +78,65 @@ export default function TodayList({
   }, [habits, ticked, today, childrenByParent])
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 rounded-md border border-line bg-surface p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
-            <button type="button" aria-label="Previous day" onClick={onPrev} className={ARROW_CLASS}>
-              <ChevronLeft aria-hidden="true" size={18} strokeWidth={1.5} />
-            </button>
-            <span className="text-15 font-medium text-ink">{formatLongDay(date)}</span>
-            <button
+    <div className="flex flex-col gap-5">
+      {/* Elevated Day Progress Card */}
+      <div className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 elev-sm">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.9 }}
+              aria-label="Previous day"
+              onClick={onPrev}
+              className={ARROW_CLASS}
+            >
+              <ChevronLeft aria-hidden="true" size={17} strokeWidth={2} />
+            </motion.button>
+            <div className="flex flex-col">
+              <span className="font-display text-15 font-bold text-ink">
+                {formatLongDay(date)}
+              </span>
+              <span className="font-mono text-12 text-muted">
+                {done} of {started.length} completed
+              </span>
+            </div>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
               aria-label="Next day"
               onClick={onNext}
               disabled={!canGoNext}
               className={ARROW_CLASS}
             >
-              <ChevronRight aria-hidden="true" size={18} strokeWidth={1.5} />
-            </button>
+              <ChevronRight aria-hidden="true" size={17} strokeWidth={2} />
+            </motion.button>
           </div>
-          <span className="text-18 font-semibold text-ink tabular-nums">
-            {Math.round(share * 100)}%
-          </span>
+
+          <span className="font-mono text-24 font-bold text-accent">{percent}%</span>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <span className="text-13 text-muted">
-            {done} of {started.length} done
-          </span>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
-            <div
-              className="glow-soft h-full rounded-full bg-accent transition-[width] duration-300"
-              style={{ width: `${share * 100}%` }}
-            />
-          </div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-canvas-deep">
+          <motion.div
+            className="glow-soft h-full rounded-full bg-accent"
+            initial={false}
+            animate={{ width: `${percent}%` }}
+            transition={{ duration: 0.4, ease: EASE_OUT_EXPO }}
+          />
         </div>
       </div>
 
       {started.length === 0 ? (
-        <p className="text-15 text-muted">Nothing to tick on this day.</p>
+        <div className="rounded-2xl border border-dashed border-line-strong bg-surface/60 px-6 py-10 text-center">
+          <p className="text-14 text-muted">Nothing to tick on this day.</p>
+        </div>
       ) : (
         groups.map((group) => (
-          <section key={group.key} className="flex flex-col gap-1.5">
-            <h2 className="px-1 text-13 font-medium tracking-wider text-muted uppercase">
+          <section key={group.key} className="flex flex-col gap-2">
+            <h2 className="flex items-center gap-2 px-1 font-mono text-11 font-semibold tracking-[0.12em] text-subtle uppercase">
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent/70" />
               {group.title}
             </h2>
-            <ul className="flex flex-col gap-1.5">
+            <ul className="flex flex-col gap-2">
               {group.habits.map((habit) => {
                 const period = periodStartFor(habit, date)
                 const subItems = childrenByParent.get(habit.id) ?? []
@@ -135,16 +144,17 @@ export default function TodayList({
                 const state = cellState(habit, date, isDone, today)
                 const streak = streaks.get(habit.id) ?? 0
                 const unit = periodUnit(habit)
-                // Daily habits already show the date in the header above.
                 const periodText = habit.tracker_type === 'daily' ? null : periodLabel(habit, period)
                 const shownChildren = subItems.filter((child) => isEligible(child, date, today))
                 return (
                   <Fragment key={habit.id}>
-                    <li className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2 transition-colors duration-150 hover:border-accent/40">
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-15 text-ink">{habit.name}</div>
-                        {periodText && <div className="text-13 text-muted">{periodText}</div>}
-                      </div>
+                    <li
+                      className={`flex items-center gap-3.5 rounded-2xl border px-3.5 py-3 transition-all duration-150 elev-xs ${
+                        isDone
+                          ? 'border-accent/30 bg-accent/[0.04]'
+                          : 'border-line bg-surface hover:border-line-strong'
+                      }`}
+                    >
                       <TickBox
                         state={state}
                         size="day"
@@ -152,11 +162,31 @@ export default function TodayList({
                         label={`${habit.name}, ${periodLabel(habit, period)}, ${isDone ? 'done' : 'not done'}`}
                         onClick={() => onToggle(habit, period)}
                       />
-                      <span className="min-w-12 flex-1 text-right text-13 text-muted">
+                      <div className="min-w-0 flex-1">
+                        <div
+                          className={`truncate text-15 font-medium transition-colors ${
+                            isDone ? 'text-muted' : 'text-ink'
+                          }`}
+                        >
+                          {habit.name}
+                        </div>
+                        {periodText && (
+                          <div className="font-mono text-12 text-subtle">{periodText}</div>
+                        )}
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 font-mono text-12 ${
+                          streak > 0
+                            ? 'bg-accent/10 font-semibold text-accent'
+                            : 'bg-canvas text-subtle'
+                        }`}
+                      >
+                        {streak > 0 && <Flame aria-hidden="true" size={12} strokeWidth={2} />}
                         {streak} {unit}
                         {streak === 1 ? '' : 's'}
                       </span>
                     </li>
+
                     {shownChildren.map((child) => {
                       const childDone = ticked.has(tickKey(child.id, date))
                       const childStreak = currentStreak(
@@ -167,11 +197,8 @@ export default function TodayList({
                       return (
                         <li
                           key={child.id}
-                          className="ml-6 flex items-center gap-3 rounded-md border border-line bg-canvas px-3 py-2"
+                          className="ml-6 flex items-center gap-3 rounded-xl border border-line bg-surface-subtle px-3 py-2.5"
                         >
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-13 text-ink">{child.name}</div>
-                          </div>
                           <TickBox
                             state={cellState(child, date, childDone, today)}
                             size="day"
@@ -179,9 +206,11 @@ export default function TodayList({
                             label={`${child.name}, ${formatLongDay(date)}, ${childDone ? 'done' : 'not done'}`}
                             onClick={() => onToggle(child, date)}
                           />
-                          <span className="min-w-12 flex-1 text-right text-13 text-muted">
-                            {childStreak} day
-                            {childStreak === 1 ? '' : 's'}
+                          <div className="min-w-0 flex-1 truncate text-14 text-ink">
+                            {child.name}
+                          </div>
+                          <span className="shrink-0 font-mono text-12 text-muted">
+                            {childStreak} {childStreak === 1 ? 'day' : 'days'}
                           </span>
                         </li>
                       )

@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { motion } from 'framer-motion'
 import { CalendarDays, Grid3x3, WifiOff } from 'lucide-react'
 import PageHeader from '../components/layout/PageHeader'
 import MonthSelector from '../components/MonthSelector'
 import MonthGrid from '../components/ticks/MonthGrid'
 import TodayList from '../components/ticks/TodayList'
 import { LevelPill } from '../components/gamification/Level'
+import { SPRING_SNAPPY } from '../components/ui/MotionPrimitives'
+import { TickSkeleton } from '../components/ui/Skeleton'
 import { currentMonthKey, monthKeyOf, monthStart, shiftDay } from '../lib/dates'
 import { tickKey } from '../lib/ticks'
 import type { Habit } from '../lib/types'
@@ -16,7 +19,6 @@ import { useToday } from '../hooks/useToday'
 
 const NO_TICKS: ReadonlySet<string> = new Set()
 
-/** The two ways to look at the ticks; only shown on the phone width. */
 const VIEWS: { value: 'day' | 'grid'; label: string; icon: typeof CalendarDays }[] = [
   { value: 'day', label: 'Today', icon: CalendarDays },
   { value: 'grid', label: 'Month grid', icon: Grid3x3 },
@@ -33,13 +35,11 @@ export default function Tick() {
   const toggle = useToggleTick()
 
   const [selectedDate, setSelectedDate] = useState(today)
-  // null means "whatever suits this screen": grid on laptop, day list on phone.
   const [view, setView] = useState<'day' | 'grid' | null>(null)
   const [failed, setFailed] = useState<TickChange[] | null>(null)
 
   const mode = view ?? (wide ? 'grid' : 'day')
 
-  // When midnight passes, keep following today if that is what was on screen.
   const lastToday = useRef(today)
   useEffect(() => {
     if (lastToday.current === today) return
@@ -52,7 +52,6 @@ export default function Tick() {
     () => (habitsQuery.data ?? []).filter((habit) => habit.archived_on === null),
     [habitsQuery.data],
   )
-  // Sub-items are habits too; they hang under their parent instead of in a group.
   const parents = useMemo(
     () => activeHabits.filter((habit) => habit.parent_id === null),
     [activeHabits],
@@ -73,7 +72,7 @@ export default function Tick() {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title="Tick" />
-        <p className="text-15 text-muted">Loading…</p>
+        <TickSkeleton />
       </div>
     )
   }
@@ -81,37 +80,33 @@ export default function Tick() {
   if (habitsQuery.isError || categoriesQuery.isError || ticksQuery.isError) {
     const error = habitsQuery.error ?? categoriesQuery.error ?? ticksQuery.error
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         <PageHeader title="Tick" />
-        <p className="text-15 text-ink">{errorText(error)}</p>
-        <button
-          type="button"
-          onClick={() => {
-            void habitsQuery.refetch()
-            void categoriesQuery.refetch()
-            void ticksQuery.refetch()
-          }}
-          className="w-fit rounded-md border border-line px-3 py-1.5 text-13 text-muted transition-colors duration-150 hover:text-ink"
-        >
-          Retry
-        </button>
+        <div className="flex flex-col items-start gap-3 rounded-2xl border border-danger/30 bg-danger/5 p-5">
+          <p className="text-14 text-ink">{errorText(error)}</p>
+          <button
+            type="button"
+            onClick={() => {
+              void habitsQuery.refetch()
+              void categoriesQuery.refetch()
+              void ticksQuery.refetch()
+            }}
+            className="rounded-xl border border-line bg-surface px-4 py-2 text-13 font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     )
   }
 
   const categories = categoriesQuery.data ?? []
 
-  /** The box flips straight away; on failure the hook puts it back. */
   function applyChange(changes: TickChange[]) {
     setFailed(null)
     toggle.mutate(changes, { onError: () => setFailed(changes) })
   }
 
-  /**
-   * Ticking a habit marks the day. A habit with sub-items counts as done once
-   * any sub-item is ticked, so un-ticking its box clears the whole day: the
-   * habit and every one of its sub-items.
-   */
   function toggleTick(habit: Habit, periodStart: string) {
     const subItems = childrenByParent.get(habit.id) ?? []
     const done =
@@ -139,7 +134,7 @@ export default function Tick() {
       </PageHeader>
 
       {!wide && (
-        <div className="inline-flex w-fit rounded-md border border-line bg-surface p-0.5">
+        <div className="inline-flex w-fit rounded-xl border border-line bg-surface p-1 elev-xs">
           {VIEWS.map(({ value, label, icon: Icon }) => {
             const isActive = mode === value
             return (
@@ -149,12 +144,20 @@ export default function Tick() {
                 aria-pressed={isActive}
                 onClick={() => setView(value)}
                 className={[
-                  'flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-13 transition-colors duration-150',
-                  isActive ? 'bg-accent/15 font-medium text-accent' : 'text-muted hover:text-ink',
+                  'relative flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-13 font-medium transition-colors duration-150',
+                  isActive ? 'text-accent' : 'text-muted hover:text-ink',
                 ].join(' ')}
               >
-                <Icon aria-hidden="true" size={15} strokeWidth={1.5} />
-                {label}
+                {isActive && (
+                  <motion.span
+                    layoutId="tick-view-pill"
+                    transition={SPRING_SNAPPY}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-lg bg-accent/12"
+                  />
+                )}
+                <Icon aria-hidden="true" size={15} strokeWidth={1.8} className="relative z-10" />
+                <span className="relative z-10">{label}</span>
               </button>
             )
           })}
@@ -162,19 +165,19 @@ export default function Tick() {
       )}
 
       {!online && (
-        <div className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-13 text-muted">
-          <WifiOff aria-hidden="true" size={15} strokeWidth={1.5} className="text-accent" />
+        <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-2.5 text-13 text-muted elev-xs">
+          <WifiOff aria-hidden="true" size={15} strokeWidth={1.8} className="text-accent" />
           You are offline. Ticking is paused until you are back.
         </div>
       )}
 
       {failed && (
-        <div className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-13 text-ink">
-          Couldn&apos;t save.
+        <div className="flex items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-2.5 text-13 text-ink">
+          <span>Couldn&apos;t save that tick.</span>
           <button
             type="button"
             onClick={() => applyChange(failed)}
-            className="rounded-md border border-line px-2 py-0.5 text-13 text-muted transition-colors duration-150 hover:text-ink"
+            className="rounded-lg border border-line bg-surface px-3 py-1 text-12 font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
           >
             Retry
           </button>
