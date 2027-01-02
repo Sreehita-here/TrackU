@@ -1,32 +1,30 @@
+import { motion } from 'framer-motion'
 import { formatMonth } from '../../lib/dates'
+import { EASE_OUT_EXPO } from '../ui/MotionPrimitives'
 import Panel from './Panel'
 
-/** One month's rate, for the twelve-bar history (section 8.2). */
 export type HistoryPoint = {
   month: string
   done: number
   eligible: number
-  /** A whole number, or null when nothing was due that month. */
   percent: number | null
 }
 
 type HistoryProps = {
-  /** Twelve months, oldest first, ending with the month on screen. */
   points: HistoryPoint[]
-  /** The month being shown, so its bar can be marked. */
   selected: string
   onSelect: (month: string) => void
 }
 
-/** The last twelve months; click a bar to open that month (section 8.2). */
 export default function History({ points, selected, onSelect }: HistoryProps) {
   const first = points[0]
   const last = points[points.length - 1]
-  const range = first && last ? `${formatMonth(first.month)} – ${formatMonth(last.month)}` : undefined
+  const range =
+    first && last ? `${formatMonth(first.month)} – ${formatMonth(last.month)}` : undefined
 
   return (
-    <Panel title="History" hint={range}>
-      <div className="flex items-end gap-1.5">
+    <Panel title="12-Month History" hint={range}>
+      <div className="flex items-end gap-1.5 pt-2 wide:gap-2.5">
         {points.map((point) => {
           const isSelected = point.month === selected
           return (
@@ -38,30 +36,32 @@ export default function History({ points, selected, onSelect }: HistoryProps) {
               title={`${formatMonth(point.month)} — ${
                 point.percent === null ? 'nothing due' : `${point.percent}%`
               }`}
-              className="group flex min-w-0 flex-1 flex-col items-center gap-1.5"
+              className="group flex min-w-0 flex-1 flex-col items-center gap-2"
             >
               <span
-                className={`hidden text-13 tabular-nums wide:block ${
-                  isSelected ? 'text-ink' : 'text-muted'
+                className={`hidden font-mono text-11 wide:block ${
+                  isSelected ? 'font-bold text-accent' : 'text-subtle group-hover:text-ink'
                 }`}
               >
                 {point.percent === null ? '–' : `${point.percent}%`}
               </span>
               <span
-                className={`flex h-24 w-full items-end overflow-hidden rounded-sm bg-line ${
-                  isSelected ? 'ring-1 ring-accent' : ''
+                className={`flex h-28 w-full items-end overflow-hidden rounded-lg bg-canvas-deep transition-all ${
+                  isSelected ? 'ring-2 ring-accent ring-offset-2 ring-offset-surface' : ''
                 }`}
               >
-                <span
-                  className={`w-full rounded-sm ${
-                    isSelected ? 'glow-soft bg-accent' : 'bg-accent/50 group-hover:bg-accent'
+                <motion.span
+                  initial={{ height: 0 }}
+                  animate={{ height: `${point.percent ?? 0}%` }}
+                  transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
+                  className={`w-full rounded-t-md transition-colors ${
+                    isSelected ? 'glow-soft bg-accent' : 'bg-accent/45 group-hover:bg-accent/80'
                   }`}
-                  style={{ height: `${point.percent ?? 0}%` }}
                 />
               </span>
               <span
-                className={`text-13 ${
-                  isSelected ? 'font-medium text-ink' : 'text-muted group-hover:text-ink'
+                className={`font-mono text-11 ${
+                  isSelected ? 'font-bold text-ink' : 'text-muted group-hover:text-ink'
                 }`}
               >
                 {formatMonth(point.month).slice(0, 3)}

@@ -15,32 +15,28 @@ import TickBox from './TickBox'
 
 const UNCATEGORISED = '__uncategorised__'
 
-/** Days 1-7 get the first tint, 8-14 the second, and so on (section 7.2). */
 const WEEK_BG = [
-  'bg-week-blue/15',
-  'bg-week-rose/15',
-  'bg-week-teal/15',
-  'bg-week-sand/15',
-  'bg-week-sage/15',
+  'bg-week-blue/14',
+  'bg-week-rose/14',
+  'bg-week-teal/14',
+  'bg-week-sand/14',
+  'bg-week-sage/14',
 ]
 
 const NAME_CELL =
-  'sticky left-0 z-10 w-40 min-w-40 border-b border-line bg-surface px-3 py-1 text-left font-normal'
+  'sticky left-0 z-10 w-48 min-w-48 border-b border-r border-line bg-surface px-4 py-1.5 text-left font-normal transition-colors group-hover/row:bg-surface-subtle'
 
 type MonthGridProps = {
   month: string
   today: string
   habits: Habit[]
-  /** The sub-items of each habit, keyed by the habit's id. */
   childrenByParent: Map<string, Habit[]>
   categories: Category[]
   ticked: ReadonlySet<string>
   online: boolean
-  /** Called with the habit and the first day of the period being ticked. */
   onToggle: (habit: Habit, periodStart: string) => void
 }
 
-/** Every box in one row, left to right, with the column it starts at. */
 function rowCells(container: HTMLElement, row: number) {
   return Array.from(container.querySelectorAll<HTMLElement>(`[data-cell^="${row}-"]`))
     .map((element) => ({
@@ -50,14 +46,6 @@ function rowCells(container: HTMLElement, row: number) {
     .sort((a, b) => a.col - b.col)
 }
 
-/**
- * The laptop view (section 7.2): one row per habit, one column per date, with
- * week tints, collapsible category headings, today outlined and scrolled into
- * view, and a bottom row of each day's percentage.
- *
- * A habit with a weekly, monthly or custom tracker draws one box per period,
- * stretched across the dates that period covers.
- */
 export default function MonthGrid({
   month,
   today,
@@ -94,9 +82,6 @@ export default function MonthGrid({
     ].filter((group) => group.habits.length > 0)
   }, [shown, categories])
 
-  // One continuous row number per visible habit, so the arrow keys can find
-  // the cell above and below even with a category collapsed. A habit's
-  // sub-items sit right below it and get their own row numbers.
   const rows = useMemo(() => {
     const list: Habit[] = []
     for (const group of groups) {
@@ -121,8 +106,6 @@ export default function MonthGrid({
     )
   }, [month, today, rows.length])
 
-  // Each column shows how many of the habits due that day are ticked. A habit
-  // counts as done when its own box is ticked or any of its sub-items is.
   const dayPercent = days.map((day) => {
     const eligible = shown.filter((habit) => isEligible(habit, day, today))
     if (eligible.length === 0) return null
@@ -132,7 +115,6 @@ export default function MonthGrid({
     return Math.round((done / eligible.length) * 100)
   })
 
-  /** The boxes for one habit row: one per period, stretched over its days. */
   function periodCells(habit: Habit, subItems: Habit[], row: number) {
     return periodSpans(habit, days).map((span) => {
       const first = span.days[0]
@@ -145,8 +127,8 @@ export default function MonthGrid({
           colSpan={span.days.length}
           data-today={isToday ? 'true' : undefined}
           className={[
-            'border-b border-line p-0.5 text-center',
-            isToday ? 'bg-accent/10 outline outline-1 -outline-offset-1 outline-accent' : '',
+            'border-b border-line p-1 text-center transition-colors group-hover/row:bg-surface-subtle',
+            isToday ? 'bg-accent/[0.08] ring-1 ring-inset ring-accent/40' : '',
           ].join(' ')}
         >
           <TickBox
@@ -188,8 +170,6 @@ export default function MonthGrid({
       next = rowCells(container, row).find((item) => item.col > col)?.element
     } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       const target = row + (event.key === 'ArrowUp' ? -1 : 1)
-      // A wide period box covers several columns, so pick the box that covers
-      // this column: the last one starting at or before it.
       next = rowCells(container, target)
         .filter((item) => item.col <= col)
         .pop()?.element
@@ -206,14 +186,14 @@ export default function MonthGrid({
     <div
       ref={containerRef}
       onKeyDown={moveWithArrowKeys}
-      className="thin-scroll relative max-h-[70dvh] overflow-auto rounded-md border border-line bg-surface"
+      className="thin-scroll relative max-h-[72dvh] overflow-auto rounded-2xl border border-line bg-surface elev-sm"
     >
-      <table className="border-separate border-spacing-0 text-13">
+      <table className="w-full border-separate border-spacing-0 text-13">
         <thead>
           <tr>
             <th
               scope="col"
-              className="sticky left-0 top-0 z-30 w-40 min-w-40 border-b border-line bg-surface px-3 py-2 text-left font-medium text-muted"
+              className="sticky left-0 top-0 z-30 w-48 min-w-48 border-b border-r border-line bg-surface px-4 py-3 text-left font-mono text-11 font-semibold tracking-[0.12em] text-subtle uppercase"
             >
               Habit
             </th>
@@ -225,15 +205,24 @@ export default function MonthGrid({
                   scope="col"
                   data-today={isToday ? 'true' : undefined}
                   className={[
-                    'sticky top-0 z-20 border-b border-line bg-surface px-1 py-1 text-center font-normal',
-                    isToday ? 'outline outline-1 -outline-offset-1 outline-accent' : '',
+                    'sticky top-0 z-20 min-w-9 border-b border-line bg-surface px-1 py-2 text-center font-normal',
+                    isToday ? 'ring-1 ring-inset ring-accent/60' : '',
                   ].join(' ')}
                 >
-                  {/* The tint sits on its own layer so the header stays opaque
-                      and rows scrolling underneath can never show through. */}
-                  <span aria-hidden="true" className={`absolute inset-0 ${WEEK_BG[weekIndex(day)]}`} />
-                  <span className="relative block text-ink">{dayOfMonth(day)}</span>
-                  <span className="relative block text-muted">{weekdayLetter(day)}</span>
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-0 ${WEEK_BG[weekIndex(day)]}`}
+                  />
+                  <span
+                    className={`relative block font-mono text-12 font-semibold ${
+                      isToday ? 'text-accent' : 'text-ink'
+                    }`}
+                  >
+                    {dayOfMonth(day)}
+                  </span>
+                  <span className="relative block font-mono text-[10px] text-muted uppercase">
+                    {weekdayLetter(day)}
+                  </span>
                 </th>
               )
             })}
@@ -247,23 +236,23 @@ export default function MonthGrid({
                 <tr>
                   <th
                     scope="rowgroup"
-                    className="sticky left-0 z-10 border-b border-line bg-canvas px-2 py-1 text-left font-medium text-muted"
+                    className="sticky left-0 z-10 border-b border-r border-line bg-surface-subtle px-3 py-1.5 text-left"
                   >
                     <button
                       type="button"
                       onClick={() => toggleGroup(group.key)}
                       aria-expanded={!isCollapsed}
-                      className="flex items-center gap-1.5 rounded-md px-1 py-0.5 text-13 font-medium tracking-wider text-muted uppercase transition-colors duration-150 hover:text-ink"
+                      className="flex items-center gap-1.5 rounded-md px-1 py-0.5 font-mono text-11 font-semibold tracking-[0.1em] text-muted uppercase transition-colors duration-150 hover:text-ink"
                     >
                       {isCollapsed ? (
-                        <ChevronRight aria-hidden="true" size={14} strokeWidth={1.5} />
+                        <ChevronRight aria-hidden="true" size={13} strokeWidth={2} />
                       ) : (
-                        <ChevronDown aria-hidden="true" size={14} strokeWidth={1.5} />
+                        <ChevronDown aria-hidden="true" size={13} strokeWidth={2} />
                       )}
                       {group.title}
                     </button>
                   </th>
-                  <td colSpan={days.length} className="border-b border-line bg-canvas" />
+                  <td colSpan={days.length} className="border-b border-line bg-surface-subtle" />
                 </tr>
                 {!isCollapsed &&
                   group.habits.map((habit) => {
@@ -273,16 +262,18 @@ export default function MonthGrid({
                     const row = rows.indexOf(habit)
                     return (
                       <Fragment key={habit.id}>
-                        <tr>
+                        <tr className="group/row">
                           <th scope="row" className={NAME_CELL}>
-                            <span className="block max-w-36 truncate">{habit.name}</span>
+                            <span className="block max-w-40 truncate text-14 font-medium text-ink">
+                              {habit.name}
+                            </span>
                           </th>
                           {periodCells(habit, subItems, row)}
                         </tr>
                         {subItems.map((child) => (
-                          <tr key={child.id}>
+                          <tr key={child.id} className="group/row">
                             <th scope="row" className={NAME_CELL}>
-                              <span className="block max-w-32 truncate pl-6 text-muted">
+                              <span className="block max-w-36 truncate pl-5 text-13 text-muted">
                                 {child.name}
                               </span>
                             </th>
@@ -298,19 +289,19 @@ export default function MonthGrid({
           <tr>
             <th
               scope="row"
-              className="sticky left-0 z-10 border-b border-line bg-surface px-3 py-1 text-left font-normal text-muted"
+              className="sticky bottom-0 left-0 z-20 border-r border-line bg-surface-subtle px-4 py-2.5 text-left font-mono text-11 font-semibold tracking-[0.1em] text-subtle uppercase"
             >
-              Day
+              Daily %
             </th>
             {days.map((day, col) => (
               <td
                 key={day}
                 data-today={day === today ? 'true' : undefined}
                 className={[
-                  'border-b border-line px-1 py-1 text-center text-muted',
+                  'sticky bottom-0 z-10 bg-surface-subtle px-1 py-2.5 text-center font-mono text-[11px]',
                   day === today
-                    ? 'bg-accent/10 font-medium text-ink outline outline-1 -outline-offset-1 outline-accent'
-                    : '',
+                    ? 'bg-accent/10 font-bold text-accent ring-1 ring-inset ring-accent/40'
+                    : 'text-muted',
                 ].join(' ')}
               >
                 {dayPercent[col] === null ? '–' : `${dayPercent[col]}%`}

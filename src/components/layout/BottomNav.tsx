@@ -1,11 +1,13 @@
+import { motion } from 'framer-motion'
 import { NavLink } from 'react-router-dom'
+import { SPRING_SNAPPY } from '../ui/MotionPrimitives'
 import { PRIMARY_NAV } from './nav'
 
 export default function BottomNav() {
   return (
     <nav
       aria-label="Sections"
-      className="sticky bottom-0 z-10 flex border-t border-line bg-surface wide:hidden"
+      className="glass-bar sticky bottom-0 z-30 flex border-t border-line wide:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       {PRIMARY_NAV.map(({ to, label, icon: Icon }) => (
@@ -15,21 +17,27 @@ export default function BottomNav() {
           data-accent={to.slice(1)}
           className={({ isActive }) =>
             [
-              'relative flex flex-1 flex-col items-center gap-1 pt-2.5 pb-2 text-13 transition-colors duration-150',
-              isActive ? 'font-medium text-accent' : 'text-muted',
+              'relative flex flex-1 flex-col items-center gap-1 pt-2.5 pb-2 text-11 transition-colors duration-150',
+              isActive ? 'font-semibold text-accent' : 'font-medium text-muted',
             ].join(' ')
           }
         >
           {({ isActive }) => (
             <>
-              <span
+              {isActive && (
+                <motion.span
+                  layoutId="bottomnav-active-pill"
+                  transition={SPRING_SNAPPY}
+                  aria-hidden="true"
+                  className="glow-soft absolute top-0 h-[3px] w-10 rounded-full bg-accent"
+                />
+              )}
+              <Icon
                 aria-hidden="true"
-                className={[
-                  'absolute top-0 h-0.5 w-8 rounded-full bg-accent transition-opacity duration-150',
-                  isActive ? 'opacity-100' : 'opacity-0',
-                ].join(' ')}
+                size={20}
+                strokeWidth={isActive ? 2.1 : 1.6}
+                className="transition-transform duration-150"
               />
-              <Icon aria-hidden="true" size={20} strokeWidth={1.5} />
               <span>{label}</span>
             </>
           )}

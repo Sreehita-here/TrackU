@@ -5,32 +5,27 @@ import type { Note } from '../../hooks/useNotes'
 type ConflictDialogProps = {
   open: boolean
   date: string
-  /** What the database holds now, or null when it was deleted elsewhere. */
   theirs: Note | null
-  /** What is typed on this device right now. */
   mine: string
   busy?: boolean
   onKeepMine: () => void
   onKeepTheirs: () => void
-  /** Closed without choosing; the text stays on this device as a draft. */
   onClose: () => void
 }
 
 function Version({ title, body }: { title: string; body: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <p className="text-13 font-medium text-ink">{title}</p>
-      <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-line bg-canvas p-3 text-13 leading-relaxed text-muted">
+      <p className="font-mono text-11 font-semibold tracking-[0.1em] text-subtle uppercase">
+        {title}
+      </p>
+      <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-canvas p-3 text-13 leading-relaxed text-ink">
         {body.trim() === '' ? 'Empty' : body}
       </p>
     </div>
   )
 }
 
-/**
- * Shown when the note on screen no longer matches the database, so the user
- * picks which version to keep and nothing is overwritten silently (section 10).
- */
 export default function ConflictDialog({
   open,
   date,
@@ -43,20 +38,24 @@ export default function ConflictDialog({
 }: ConflictDialogProps) {
   return (
     <Dialog open={open} onClose={onClose} title="This note changed elsewhere">
-      <p className="text-15 text-muted">
-        {formatLongDay(date)} was changed on another device. Choose the version to keep.
+      <p className="text-14 leading-relaxed text-muted">
+        <span className="font-mono text-ink">{formatLongDay(date)}</span> was updated on another
+        device. Choose which version to keep.
       </p>
 
       <div className="grid gap-3 wide:grid-cols-2">
         <Version title="On this device" body={mine} />
-        <Version title={theirs === null ? 'Deleted elsewhere' : 'From the other device'} body={theirs?.body ?? ''} />
+        <Version
+          title={theirs === null ? 'Deleted elsewhere' : 'From the other device'}
+          body={theirs?.body ?? ''}
+        />
       </div>
 
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2 pt-1">
         <button
           type="button"
           onClick={onClose}
-          className="rounded-md border border-line px-3 py-1.5 text-13 text-muted transition-colors duration-150 hover:text-ink"
+          className="rounded-xl border border-line bg-surface px-3.5 py-2 text-13 font-medium text-muted transition-colors hover:text-ink"
         >
           Decide later
         </button>
@@ -64,7 +63,7 @@ export default function ConflictDialog({
           type="button"
           onClick={onKeepTheirs}
           disabled={busy}
-          className="rounded-md border border-line px-3 py-1.5 text-13 text-muted transition-colors duration-150 hover:text-ink disabled:opacity-50"
+          className="rounded-xl border border-line bg-surface px-3.5 py-2 text-13 font-medium text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
         >
           Keep theirs
         </button>
@@ -72,7 +71,7 @@ export default function ConflictDialog({
           type="button"
           onClick={onKeepMine}
           disabled={busy}
-          className="rounded-md bg-accent px-3 py-1.5 text-13 font-medium text-canvas transition-opacity duration-150 disabled:opacity-50"
+          className="rounded-xl bg-accent px-4 py-2 text-13 font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:opacity-50"
         >
           {busy ? 'Saving…' : 'Keep mine'}
         </button>

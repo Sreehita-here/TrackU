@@ -1,3 +1,4 @@
+import { MotionConfig } from 'framer-motion'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import AppShell from './components/layout/AppShell'
 import RequireAuth from './components/RequireAuth'
@@ -13,24 +14,26 @@ import Todo from './pages/Todo'
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <Routes>
-          <Route path="/" element={<Navigate to="/tick" replace />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/auth/callback" element={<AuthCallback />} />
-          <Route element={<RequireAuth />}>
-            <Route element={<AppShell />}>
-              <Route path="/tick" element={<Tick />} />
-              <Route path="/todo" element={<Todo />} />
-              <Route path="/progress" element={<Progress />} />
-              <Route path="/habits" element={<Habits />} />
-              <Route path="/notes" element={<Notes />} />
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <AuthProvider>
+          <Routes>
+            <Route path="/" element={<Navigate to="/tick" replace />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/auth/callback" element={<AuthCallback />} />
+            <Route element={<RequireAuth />}>
+              <Route element={<AppShell />}>
+                <Route path="/tick" element={<Tick />} />
+                <Route path="/todo" element={<Todo />} />
+                <Route path="/progress" element={<Progress />} />
+                <Route path="/habits" element={<Habits />} />
+                <Route path="/notes" element={<Notes />} />
+              </Route>
             </Route>
-          </Route>
-          <Route path="*" element={<Navigate to="/tick" replace />} />
-        </Routes>
-      </AuthProvider>
-    </ThemeProvider>
+            <Route path="*" element={<Navigate to="/tick" replace />} />
+          </Routes>
+        </AuthProvider>
+      </ThemeProvider>
+    </MotionConfig>
   )
 }

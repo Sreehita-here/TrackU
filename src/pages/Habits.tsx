@@ -3,15 +3,21 @@ import {
   Archive,
   ArrowDown,
   ArrowUp,
+  FolderPlus,
   GripVertical,
+  ListChecks,
   Pencil,
   Plus,
+  RotateCcw,
   Trash,
 } from 'lucide-react'
 import PageHeader from '../components/layout/PageHeader'
 import ConfirmDialog from '../components/ConfirmDialog'
 import HabitDialog from '../components/habits/HabitDialog'
 import CategoryDialog from '../components/habits/CategoryDialog'
+import EmptyState from '../components/ui/EmptyState'
+import { MagneticButton, RevealItem } from '../components/ui/MotionPrimitives'
+import { ListSkeleton } from '../components/ui/Skeleton'
 import { formatDay } from '../lib/dates'
 import { trackerName } from '../lib/ticks'
 import type { Category, Habit } from '../lib/types'
@@ -26,7 +32,6 @@ import {
   useRestoreHabit,
 } from '../hooks/useHabits'
 
-/** Group key for habits that have no category (or one that was deleted). */
 const UNCATEGORISED = '__uncategorised__'
 
 type Group = {
@@ -40,11 +45,13 @@ function IconButton({
   label,
   onClick,
   disabled = false,
+  danger = false,
   children,
 }: {
   label: string
   onClick: () => void
   disabled?: boolean
+  danger?: boolean
   children: ReactNode
 }) {
   return (
@@ -54,7 +61,11 @@ function IconButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="rounded-md p-1.5 text-muted transition-colors duration-150 hover:text-accent disabled:opacity-30"
+      className={`grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors duration-150 disabled:opacity-30 ${
+        danger
+          ? 'hover:bg-danger/10 hover:text-danger'
+          : 'hover:bg-canvas hover:text-accent'
+      }`}
     >
       {children}
     </button>
@@ -89,7 +100,7 @@ export default function Habits() {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title="Habits" />
-        <p className="text-15 text-muted">Loading…</p>
+        <ListSkeleton rows={6} />
       </div>
     )
   }
@@ -97,26 +108,27 @@ export default function Habits() {
   if (categoriesQuery.isError || habitsQuery.isError) {
     const error = habitsQuery.error ?? categoriesQuery.error
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         <PageHeader title="Habits" />
-        <p className="text-15 text-ink">{errorText(error)}</p>
-        <button
-          type="button"
-          onClick={() => {
-            void habitsQuery.refetch()
-            void categoriesQuery.refetch()
-          }}
-          className="w-fit rounded-md border border-line px-3 py-1.5 text-13 text-muted transition-colors duration-150 hover:text-ink"
-        >
-          Retry
-        </button>
+        <div className="flex flex-col items-start gap-3 rounded-2xl border border-danger/30 bg-danger/5 p-5">
+          <p className="text-14 text-ink">{errorText(error)}</p>
+          <button
+            type="button"
+            onClick={() => {
+              void habitsQuery.refetch()
+              void categoriesQuery.refetch()
+            }}
+            className="rounded-xl border border-line bg-surface px-4 py-2 text-13 font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     )
   }
 
   const categories = categoriesQuery.data ?? []
   const habits = habitsQuery.data ?? []
-  // Sub-items are habits too, but they show under their parent, not as rows.
   const activeHabits = habits.filter(
     (habit) => habit.archived_on === null && habit.parent_id === null,
   )
@@ -171,118 +183,145 @@ export default function Habits() {
     saveOrder(next)
   }
 
-  function renderGroup(group: Group) {
+  function renderGroup(group: Group, groupIdx: number) {
     const canManage = group.category !== null
     return (
-      <section key={group.key} className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-13 font-medium tracking-wider text-muted uppercase">
-            <span aria-hidden="true" className="h-3.5 w-0.5 rounded-full bg-accent" />
-            {group.title}
-          </h2>
-          {canManage && (
-            <div className="flex gap-0.5">
-              <IconButton
-                label={`Rename ${group.title}`}
-                onClick={() => setCategoryDialog({ open: true, category: group.category })}
-              >
-                <Pencil aria-hidden="true" size={16} strokeWidth={1.5} />
-              </IconButton>
-              <IconButton
-                label={`Delete ${group.title}`}
-                onClick={() => setDeleteCategoryTarget(group.category)}
-              >
-                <Trash aria-hidden="true" size={16} strokeWidth={1.5} />
-              </IconButton>
+      <RevealItem key={group.key} index={groupIdx}>
+        <section className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <h2 className="flex items-center gap-2 font-mono text-11 font-semibold tracking-[0.12em] text-subtle uppercase">
+              <span aria-hidden="true" className="h-2.5 w-1 rounded-full bg-accent" />
+              {group.title}
+              <span className="text-subtle/70">({group.habits.length})</span>
+            </h2>
+            {canManage && (
+              <div className="flex gap-0.5">
+                <IconButton
+                  label={`Rename ${group.title}`}
+                  onClick={() => setCategoryDialog({ open: true, category: group.category })}
+                >
+                  <Pencil aria-hidden="true" size={14} strokeWidth={1.8} />
+                </IconButton>
+                <IconButton
+                  label={`Delete ${group.title}`}
+                  danger
+                  onClick={() => setDeleteCategoryTarget(group.category)}
+                >
+                  <Trash aria-hidden="true" size={14} strokeWidth={1.8} />
+                </IconButton>
+              </div>
+            )}
+          </div>
+
+          {group.habits.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-line bg-surface/50 px-4 py-4 font-mono text-12 text-subtle">
+              No habits in this group yet.
             </div>
-          )}
-        </div>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {group.habits.map((habit, index) => {
+                const subItems = subItemsOf(habit.id)
+                return (
+                  <li
+                    key={habit.id}
+                    onDragOver={(event) => {
+                      if (draggingId && group.habits.some((item) => item.id === draggingId)) {
+                        event.preventDefault()
+                      }
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault()
+                      dropOn(group.habits, habit.id)
+                    }}
+                    className={[
+                      'group flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface px-3 py-3 transition-all duration-150 hover:border-accent/40 elev-xs wide:flex-nowrap',
+                      draggingId === habit.id ? 'scale-[0.99] opacity-50' : '',
+                    ].join(' ')}
+                  >
+                    <span
+                      draggable
+                      onDragStart={() => setDraggingId(habit.id)}
+                      onDragEnd={() => setDraggingId(null)}
+                      title="Drag to reorder"
+                      className="shrink-0 cursor-grab text-subtle hover:text-ink active:cursor-grabbing"
+                    >
+                      <GripVertical aria-hidden="true" size={16} strokeWidth={1.8} />
+                    </span>
 
-        {group.habits.length === 0 ? (
-          <p className="text-13 text-muted">No habits here yet.</p>
-        ) : (
-          <ul className="flex flex-col gap-1.5">
-            {group.habits.map((habit, index) => {
-              const subItems = subItemsOf(habit.id)
-              return (
-              <li
-                key={habit.id}
-                onDragOver={(event) => {
-                  if (draggingId && group.habits.some((item) => item.id === draggingId)) {
-                    event.preventDefault()
-                  }
-                }}
-                onDrop={(event) => {
-                  event.preventDefault()
-                  dropOn(group.habits, habit.id)
-                }}
-                className={[
-                  'flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1.5 transition-colors duration-150 hover:border-accent/40',
-                  draggingId === habit.id ? 'opacity-50' : '',
-                ].join(' ')}
-              >
-                <span
-                  draggable
-                  onDragStart={() => setDraggingId(habit.id)}
-                  onDragEnd={() => setDraggingId(null)}
-                  className="shrink-0 cursor-grab text-muted"
-                >
-                  <GripVertical aria-hidden="true" size={16} strokeWidth={1.5} />
-                </span>
-
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-15 text-ink">{habit.name}</div>
-                  <div className="text-13 text-muted">
-                    Started {formatDay(habit.start_date)} · {trackerName(habit)}
-                    {subItems.length > 0
-                      ? ` · ${subItems.length} sub-item${subItems.length === 1 ? '' : 's'}`
-                      : ''}
-                  </div>
-                  {subItems.length > 0 && (
-                    <div className="truncate text-13 text-muted">
-                      {subItems.map((item) => item.name).join(' · ')}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate font-display text-15 font-semibold text-ink">
+                          {habit.name}
+                        </span>
+                        <span className="rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-accent uppercase">
+                          {trackerName(habit)}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 font-mono text-12 text-muted">
+                        Started {formatDay(habit.start_date)}
+                        {subItems.length > 0 && (
+                          <span>
+                            {' '}
+                            · {subItems.length} sub-item{subItems.length === 1 ? '' : 's'}
+                          </span>
+                        )}
+                      </div>
+                      {subItems.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {subItems.map((item) => (
+                            <span
+                              key={item.id}
+                              className="rounded-md border border-line bg-canvas px-2 py-0.5 text-12 text-muted"
+                            >
+                              {item.name}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
 
-                <IconButton
-                  label={`Move ${habit.name} up`}
-                  disabled={index === 0}
-                  onClick={() => moveWithin(group.habits, habit, -1)}
-                >
-                  <ArrowUp aria-hidden="true" size={16} strokeWidth={1.5} />
-                </IconButton>
-                <IconButton
-                  label={`Move ${habit.name} down`}
-                  disabled={index === group.habits.length - 1}
-                  onClick={() => moveWithin(group.habits, habit, 1)}
-                >
-                  <ArrowDown aria-hidden="true" size={16} strokeWidth={1.5} />
-                </IconButton>
-                <IconButton
-                  label={`Edit ${habit.name}`}
-                  onClick={() => setHabitDialog({ open: true, habit })}
-                >
-                  <Pencil aria-hidden="true" size={16} strokeWidth={1.5} />
-                </IconButton>
-                <IconButton
-                  label={`Archive ${habit.name}`}
-                  onClick={() => setArchiveTarget(habit)}
-                >
-                  <Archive aria-hidden="true" size={16} strokeWidth={1.5} />
-                </IconButton>
-                <IconButton
-                  label={`Delete ${habit.name}`}
-                  onClick={() => setDeleteTarget(habit)}
-                >
-                  <Trash aria-hidden="true" size={16} strokeWidth={1.5} />
-                </IconButton>
-              </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <IconButton
+                        label={`Move ${habit.name} up`}
+                        disabled={index === 0}
+                        onClick={() => moveWithin(group.habits, habit, -1)}
+                      >
+                        <ArrowUp aria-hidden="true" size={15} strokeWidth={1.8} />
+                      </IconButton>
+                      <IconButton
+                        label={`Move ${habit.name} down`}
+                        disabled={index === group.habits.length - 1}
+                        onClick={() => moveWithin(group.habits, habit, 1)}
+                      >
+                        <ArrowDown aria-hidden="true" size={15} strokeWidth={1.8} />
+                      </IconButton>
+                      <IconButton
+                        label={`Edit ${habit.name}`}
+                        onClick={() => setHabitDialog({ open: true, habit })}
+                      >
+                        <Pencil aria-hidden="true" size={15} strokeWidth={1.8} />
+                      </IconButton>
+                      <IconButton
+                        label={`Archive ${habit.name}`}
+                        onClick={() => setArchiveTarget(habit)}
+                      >
+                        <Archive aria-hidden="true" size={15} strokeWidth={1.8} />
+                      </IconButton>
+                      <IconButton
+                        label={`Delete ${habit.name}`}
+                        danger
+                        onClick={() => setDeleteTarget(habit)}
+                      >
+                        <Trash aria-hidden="true" size={15} strokeWidth={1.8} />
+                      </IconButton>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      </RevealItem>
     )
   }
 
@@ -292,72 +331,82 @@ export default function Habits() {
         <button
           type="button"
           onClick={() => setCategoryDialog({ open: true, category: null })}
-          className="rounded-md border border-line px-3 py-1.5 text-13 text-muted transition-colors duration-150 hover:border-accent hover:text-accent"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-13 font-medium text-muted transition-colors duration-150 hover:border-accent/40 hover:text-accent elev-xs"
         >
+          <FolderPlus aria-hidden="true" size={15} strokeWidth={1.8} />
           New category
         </button>
-        <button
+        <MagneticButton
           type="button"
           onClick={() => setHabitDialog({ open: true, habit: null })}
-          className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-13 font-medium text-canvas transition-opacity duration-150 hover:opacity-90"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-13 font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 elev-sm"
         >
-          <Plus aria-hidden="true" size={16} strokeWidth={1.5} />
+          <Plus aria-hidden="true" size={16} strokeWidth={2.2} />
           Add habit
-        </button>
+        </MagneticButton>
       </PageHeader>
 
       {actionError && (
-        <p role="alert" className="text-13 text-ink">
+        <p
+          role="alert"
+          className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-2.5 text-13 text-danger"
+        >
           {actionError}
         </p>
       )}
 
       {habits.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-md border border-line bg-surface p-6">
-          <p className="text-15 text-muted">No habits yet. Add your first one to start ticking.</p>
-          <button
-            type="button"
-            onClick={() => setHabitDialog({ open: true, habit: null })}
-            className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-13 font-medium text-canvas transition-opacity duration-150 hover:opacity-90"
-          >
-            <Plus aria-hidden="true" size={16} strokeWidth={1.5} />
-            Add habit
-          </button>
-        </div>
+        <EmptyState
+          icon={ListChecks}
+          title="No habits yet"
+          description="Create your first habit, group it into a category, and track daily, weekly, monthly, or custom rhythms."
+          action={
+            <button
+              type="button"
+              onClick={() => setHabitDialog({ open: true, habit: null })}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-13 font-semibold text-accent-contrast transition-opacity hover:opacity-90"
+            >
+              <Plus aria-hidden="true" size={16} strokeWidth={2.2} />
+              Add habit
+            </button>
+          }
+        />
       ) : (
-        groups.map(renderGroup)
+        groups.map((group, idx) => renderGroup(group, idx))
       )}
 
       {archivedHabits.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="flex items-center gap-2 text-13 font-medium tracking-wider text-muted uppercase">
-            <span aria-hidden="true" className="h-3.5 w-0.5 rounded-full bg-accent" />
-            Archived
+        <section className="flex flex-col gap-2.5 pt-2">
+          <h2 className="flex items-center gap-2 px-1 font-mono text-11 font-semibold tracking-[0.12em] text-subtle uppercase">
+            <span aria-hidden="true" className="h-2.5 w-1 rounded-full bg-subtle" />
+            Archived ({archivedHabits.length})
           </h2>
-          <ul className="flex flex-col gap-1.5">
+          <ul className="flex flex-col gap-2">
             {archivedHabits.map((habit) => (
               <li
                 key={habit.id}
-                className="flex items-center gap-2 rounded-md border border-line bg-canvas px-3 py-2 transition-colors duration-150 hover:border-accent/40"
+                className="flex items-center gap-3 rounded-2xl border border-line bg-surface-subtle px-4 py-3 transition-colors hover:border-line-strong"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-15 text-ink">{habit.name}</div>
-                  <div className="text-13 text-muted">
+                  <div className="truncate text-14 font-medium text-ink">{habit.name}</div>
+                  <div className="font-mono text-12 text-subtle">
                     Archived {habit.archived_on ? formatDay(habit.archived_on) : ''}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setRestoreTarget(habit)}
-                  className="rounded-md border border-line px-3 py-1.5 text-13 text-muted transition-colors duration-150 hover:text-ink"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-12 font-semibold text-muted transition-colors hover:border-accent hover:text-accent"
                 >
+                  <RotateCcw aria-hidden="true" size={13} />
                   Restore
                 </button>
                 <IconButton
                   label={`Delete ${habit.name} permanently`}
+                  danger
                   onClick={() => setDeleteTarget(habit)}
                 >
-                  <Trash aria-hidden="true" size={16} strokeWidth={1.5} />
+                  <Trash aria-hidden="true" size={15} strokeWidth={1.8} />
                 </IconButton>
               </li>
             ))}
@@ -381,6 +430,7 @@ export default function Habits() {
         title="Archive habit"
         message="History is kept. It stops appearing from today."
         confirmLabel="Archive"
+        holdToConfirm
         busy={archive.isPending}
         onConfirm={() => {
           if (!archiveTarget) return
@@ -439,6 +489,7 @@ export default function Habits() {
         title="Delete category"
         message="Its habits stay, but move to Uncategorised."
         confirmLabel="Delete"
+        holdToConfirm
         busy={deleteCategory.isPending}
         onConfirm={() => {
           if (!deleteCategoryTarget) return

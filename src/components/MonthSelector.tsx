@@ -1,18 +1,17 @@
+import { motion } from 'framer-motion'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { currentMonthKey, formatMonth, shiftMonth } from '../lib/dates'
 
 type MonthSelectorProps = {
-  /** The month being shown, as YYYY-MM. */
   month: string
   onChange: (month: string) => void
 }
 
 const ARROW_CLASS =
-  'p-2 text-muted transition-colors duration-150 hover:text-accent disabled:opacity-30'
+  'grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-canvas hover:text-accent disabled:opacity-30 disabled:hover:bg-transparent'
 
 /**
- * Previous, month and year, next, and "Today". Shared by Tick and Progress
- * (section 5). Future months are disabled.
+ * Refined pill-styled month selector shared by Tick and Progress.
  */
 export default function MonthSelector({ month, onChange }: MonthSelectorProps) {
   const now = currentMonthKey()
@@ -20,33 +19,35 @@ export default function MonthSelector({ month, onChange }: MonthSelectorProps) {
 
   return (
     <div className="flex items-center gap-2">
-      <div className="flex items-center rounded-md border border-line bg-surface">
-        <button
+      <div className="flex items-center gap-0.5 rounded-xl border border-line bg-surface p-0.5 elev-xs">
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.9 }}
           aria-label="Previous month"
           onClick={() => onChange(shiftMonth(month, -1))}
-          className={`${ARROW_CLASS} rounded-l-md`}
+          className={ARROW_CLASS}
         >
-          <ChevronLeft aria-hidden="true" size={18} strokeWidth={1.5} />
-        </button>
-        <span className="min-w-[8.5rem] border-x border-line px-2 py-1 text-center text-15 font-medium text-ink">
+          <ChevronLeft aria-hidden="true" size={16} strokeWidth={2} />
+        </motion.button>
+        <span className="min-w-[8.75rem] px-2 text-center font-mono text-13 font-medium text-ink">
           {formatMonth(month)}
         </span>
-        <button
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.9 }}
           aria-label="Next month"
           disabled={next > now}
           onClick={() => onChange(next)}
-          className={`${ARROW_CLASS} rounded-r-md`}
+          className={ARROW_CLASS}
         >
-          <ChevronRight aria-hidden="true" size={18} strokeWidth={1.5} />
-        </button>
+          <ChevronRight aria-hidden="true" size={16} strokeWidth={2} />
+        </motion.button>
       </div>
       <button
         type="button"
         onClick={() => onChange(now)}
         disabled={month === now}
-        className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-13 text-muted transition-colors duration-150 hover:border-accent hover:text-ink disabled:opacity-40"
+        className="rounded-xl border border-line bg-surface px-3 py-2 text-12 font-semibold text-muted transition-all duration-150 hover:border-accent/40 hover:text-accent disabled:opacity-40 elev-xs"
       >
         Today
       </button>

@@ -6,6 +6,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import ConflictDialog from '../components/notes/ConflictDialog'
 import NoteEditor, { type SaveStatus } from '../components/notes/NoteEditor'
 import NotesList from '../components/notes/NotesList'
+import { ListSkeleton } from '../components/ui/Skeleton'
 import { clearDraft, readDraft, writeDraft } from '../lib/notes'
 import { useAuth } from '../hooks/useAuth'
 import { errorText } from '../hooks/useHabits'
@@ -37,15 +38,11 @@ export default function Notes() {
   const saved = useMemo(() => notes.find((note) => note.date === date) ?? null, [notes, date])
   const savedBody = saved?.body ?? ''
 
-  /** The updated_at the text on screen came from; a save is refused if it moved. */
   const baseRef = useRef<string | null>(null)
-  /** The date whose note is currently in the editor. */
   const loadedRef = useRef<string | null>(null)
   const dateRef = useRef(date)
   dateRef.current = date
 
-  // Opening a date loads the stored note, today opens ready to type, and text
-  // left here unsaved opens ready to save again (section 10).
   useEffect(() => {
     if (userId === '' || notesQuery.data === undefined) return
     if (loadedRef.current === date) return
@@ -70,7 +67,6 @@ export default function Notes() {
       setShowList(false)
       return
     }
-    // Anything typed but not saved is already kept on this device as a draft.
     setDate(next)
     setShowList(false)
   }
@@ -81,11 +77,6 @@ export default function Notes() {
     else writeDraft(userId, date, next)
   }
 
-  /**
-   * Writes one version of the note, but only while the database still holds the
-   * version it started from. A clash is reported instead of written over.
-   * Returns true when the database now matches the text (section 10).
-   */
   async function commit(nextBody: string): Promise<boolean> {
     const target = date
     setStatus('saving')
@@ -168,23 +159,25 @@ export default function Notes() {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title="Daily Notes" />
-        <p className="text-15 text-muted">Loading…</p>
+        <ListSkeleton rows={5} />
       </div>
     )
   }
 
   if (notesQuery.isError && notesQuery.data === undefined) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         <PageHeader title="Daily Notes" />
-        <p className="text-15 text-ink">{errorText(notesQuery.error)}</p>
-        <button
-          type="button"
-          onClick={() => void notesQuery.refetch()}
-          className="w-fit rounded-md border border-line px-3 py-1.5 text-13 text-muted transition-colors duration-150 hover:text-ink"
-        >
-          Retry
-        </button>
+        <div className="flex flex-col items-start gap-3 rounded-2xl border border-danger/30 bg-danger/5 p-5">
+          <p className="text-14 text-ink">{errorText(notesQuery.error)}</p>
+          <button
+            type="button"
+            onClick={() => void notesQuery.refetch()}
+            className="rounded-xl border border-line bg-surface px-4 py-2 text-13 font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     )
   }
@@ -217,18 +210,18 @@ export default function Notes() {
   )
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <PageHeader title="Daily Notes">
         {!wide && (
           <button
             type="button"
             onClick={() => setShowList((previous) => !previous)}
-            className="flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1 text-13 text-muted transition-colors duration-150 hover:border-accent hover:text-accent"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-13 font-medium text-muted transition-colors duration-150 hover:border-accent hover:text-accent elev-xs"
           >
             {showList ? (
-              <PenLine aria-hidden="true" size={15} strokeWidth={1.5} />
+              <PenLine aria-hidden="true" size={15} strokeWidth={1.8} />
             ) : (
-              <List aria-hidden="true" size={15} strokeWidth={1.5} />
+              <List aria-hidden="true" size={15} strokeWidth={1.8} />
             )}
             {showList ? 'Write' : 'Notes'}
           </button>
@@ -236,14 +229,14 @@ export default function Notes() {
       </PageHeader>
 
       {!online && (
-        <div className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-13 text-muted">
-          <WifiOff aria-hidden="true" size={15} strokeWidth={1.5} />
-          You are offline. Notes are kept on this device until you are back.
+        <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-2.5 text-13 text-muted elev-xs">
+          <WifiOff aria-hidden="true" size={15} strokeWidth={1.8} className="text-accent" />
+          You are offline. Notes are kept safely on this device until you are back.
         </div>
       )}
 
       {wide ? (
-        <div className="grid gap-4 wide:grid-cols-[20rem_1fr]">
+        <div className="grid gap-5 wide:grid-cols-[20rem_1fr]">
           {list}
           {editor}
         </div>
@@ -268,6 +261,7 @@ export default function Notes() {
         title="Delete this note"
         message="The note for this day will be deleted. This cannot be undone."
         confirmLabel="Delete"
+        holdToConfirm
         onConfirm={removeNote}
         onClose={() => setConfirmDelete(false)}
       />

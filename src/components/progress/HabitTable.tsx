@@ -4,11 +4,9 @@ import { periodUnit } from '../../lib/ticks'
 import { sortRows, type HabitRow, type SortKey } from '../../lib/stats'
 import Panel from './Panel'
 
-/** The short mark for a habit's streak unit, explained under the table. */
 const UNIT_LETTER: Record<string, string> = { day: 'd', week: 'w', month: 'm', period: 'p' }
 
 type Column = {
-  /** The sort this heading applies, or null for the bar, which is not sortable. */
   key: SortKey | null
   label: string
   numeric?: boolean
@@ -25,9 +23,8 @@ const COLUMNS: Column[] = [
 ]
 
 const HEADING =
-  'inline-flex items-center gap-1 text-13 tracking-wider text-muted uppercase transition-colors duration-150 hover:text-ink'
+  'inline-flex items-center gap-1 font-mono text-11 font-semibold tracking-[0.1em] text-subtle uppercase transition-colors duration-150 hover:text-ink'
 
-/** The month's habits with their numbers, sortable by any heading (section 8.2). */
 export default function HabitTable({ rows }: { rows: HabitRow[] }) {
   const [key, setKey] = useState<SortKey>('percent')
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc')
@@ -38,19 +35,18 @@ export default function HabitTable({ rows }: { rows: HabitRow[] }) {
       return
     }
     setKey(next)
-    // Names and categories read best A-Z; the numbers read best biggest-first.
     setDirection(next === 'name' || next === 'category' ? 'asc' : 'desc')
   }
 
   const ordered = sortRows(rows, key, direction)
 
   return (
-    <Panel title="Habits" hint="Click a heading to sort">
+    <Panel title="Habit Breakdown" hint="Click a heading to sort">
       {rows.length === 0 ? (
         <p className="text-13 text-muted">No habits were due this month.</p>
       ) : (
         <>
-          <div className="overflow-x-auto">
+          <div className="thin-scroll overflow-x-auto">
             <table className="w-full min-w-[600px] border-collapse text-13">
               <thead>
                 <tr>
@@ -67,7 +63,7 @@ export default function HabitTable({ rows }: { rows: HabitRow[] }) {
                               : 'descending'
                             : 'none'
                         }
-                        className={column.numeric ? 'px-3 pb-2 text-right' : 'px-3 pb-2 text-left'}
+                        className={column.numeric ? 'px-3 pb-3 text-right' : 'px-3 pb-3 text-left'}
                       >
                         {sortKey === null ? (
                           <span className="sr-only">Progress</span>
@@ -80,9 +76,9 @@ export default function HabitTable({ rows }: { rows: HabitRow[] }) {
                             {column.label}
                             {sortKey === key &&
                               (direction === 'asc' ? (
-                                <ArrowUp aria-hidden="true" size={12} strokeWidth={2} />
+                                <ArrowUp aria-hidden="true" size={12} strokeWidth={2.2} />
                               ) : (
-                                <ArrowDown aria-hidden="true" size={12} strokeWidth={2} />
+                                <ArrowDown aria-hidden="true" size={12} strokeWidth={2.2} />
                               ))}
                           </button>
                         )}
@@ -93,48 +89,51 @@ export default function HabitTable({ rows }: { rows: HabitRow[] }) {
               </thead>
               <tbody>
                 {ordered.map((row) => (
-                  <tr key={row.habit.id} className="border-t border-line">
-                    <td className="px-3 py-2">
+                  <tr
+                    key={row.habit.id}
+                    className="border-t border-line transition-colors hover:bg-surface-subtle"
+                  >
+                    <td className="px-3 py-2.5">
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-ink">{row.habit.name}</span>
                         {row.archived && (
-                          <span className="rounded-sm border border-line px-1.5 py-0.5 text-13 text-muted">
+                          <span className="rounded-full border border-line bg-canvas px-2 py-0.5 font-mono text-[10px] text-muted">
                             Archived
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-muted">{row.category ?? '–'}</td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap text-ink tabular-nums">
+                    <td className="px-3 py-2.5 text-muted">{row.category ?? '–'}</td>
+                    <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap text-ink">
                       {row.totals.done}
-                      <span className="text-muted"> / {row.totals.eligible}</span>
+                      <span className="text-subtle"> / {row.totals.eligible}</span>
                     </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap text-ink tabular-nums">
+                    <td className="px-3 py-2.5 text-right font-mono font-semibold whitespace-nowrap text-ink">
                       {row.percent === null ? '–' : `${row.percent}%`}
                     </td>
-                    <td className="px-3 py-2">
-                      <div className="h-1.5 w-24 overflow-hidden rounded-full bg-line">
+                    <td className="px-3 py-2.5">
+                      <div className="h-1.5 w-24 overflow-hidden rounded-full bg-canvas-deep">
                         <div
-                          className="glow-soft h-full rounded-full bg-accent"
+                          className="glow-soft h-full rounded-full bg-accent transition-[width] duration-500"
                           style={{ width: `${row.percent ?? 0}%` }}
                         />
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap text-ink tabular-nums">
+                    <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap text-ink">
                       {row.current}
-                      <span className="text-muted">{UNIT_LETTER[periodUnit(row.habit)]}</span>
+                      <span className="text-subtle">{UNIT_LETTER[periodUnit(row.habit)]}</span>
                     </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap text-ink tabular-nums">
+                    <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap text-ink">
                       {row.longest}
-                      <span className="text-muted">{UNIT_LETTER[periodUnit(row.habit)]}</span>
+                      <span className="text-subtle">{UNIT_LETTER[periodUnit(row.habit)]}</span>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="text-13 text-muted">
-            Streaks count in each habit&apos;s own unit — d = day, w = week, m = month, p = period.
+          <p className="font-mono text-11 text-subtle">
+            Units: d = day · w = week · m = month · p = custom period
           </p>
         </>
       )}
